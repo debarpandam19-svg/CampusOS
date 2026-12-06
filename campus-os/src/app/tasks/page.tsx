@@ -1,31 +1,43 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Suspense } from "react";
+import { connection } from "next/server";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { TaskManager } from "@/components/tasks/task-manager";
+import { listTasks } from "@/services/tasks.service";
+import type { Task } from "@/types/database";
+
+async function TasksLoader() {
+  await connection();
+
+  let initialTasks: Task[] = [];
+  let initialError: string | null = null;
+
+  try {
+    initialTasks = await listTasks();
+  } catch (err) {
+    initialError =
+      err instanceof Error
+        ? err.message
+        : "Failed to load tasks from database.";
+  }
+
+  return (
+    <TaskManager initialTasks={initialTasks} initialError={initialError} />
+  );
+}
 
 export default function TasksPage() {
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle>Task Manager</CardTitle>
-          <Badge variant="outline">Milestone 3</Badge>
-        </div>
-        <CardDescription>
-          Create, edit, prioritize, and complete assignments and reminders.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">
-        This page will connect to Supabase PostgreSQL via{" "}
-        <code className="rounded bg-muted px-1 py-0.5 text-foreground">
-          /api/tasks
-        </code>{" "}
-        in Milestone 3.
-      </CardContent>
-    </Card>
+    <Suspense
+      fallback={
+        <Card>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            Loading tasks...
+          </CardContent>
+        </Card>
+      }
+    >
+      <TasksLoader />
+    </Suspense>
   );
 }

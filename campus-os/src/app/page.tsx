@@ -1,56 +1,72 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { DashboardView } from "@/components/dashboard/dashboard-view";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { NAV_ITEMS } from "@/components/layout/nav-items";
+  getDashboardOverview,
+  type DashboardOverview,
+} from "@/services/dashboard.service";
+
+const EMPTY_OVERVIEW: DashboardOverview = {
+  tasks: {
+    total: 0,
+    pending: 0,
+    inProgress: 0,
+    completed: 0,
+    overdue: 0,
+    dueSoon: 0,
+    upcoming: [],
+  },
+  learning: {
+    totalSubjects: 0,
+    totalTopics: 0,
+    completedTopics: 0,
+    overallProgressPercent: 0,
+    subjects: [],
+  },
+  projects: {
+    total: 0,
+    active: 0,
+    completed: 0,
+    featured: [],
+  },
+  generatedAt: new Date(0).toISOString(),
+};
+
+async function DashboardLoader() {
+  await connection();
+
+  let overview: DashboardOverview = {
+    ...EMPTY_OVERVIEW,
+    generatedAt: new Date().toISOString(),
+  };
+  let error: string | null = null;
+
+  try {
+    overview = await getDashboardOverview();
+  } catch (err) {
+    error =
+      err instanceof Error
+        ? err.message
+        : "Failed to load dashboard overview.";
+  }
+
+  return <DashboardView overview={overview} error={error} />;
+}
 
 export default function DashboardPage() {
-  const modules = NAV_ITEMS.filter((item) => item.href !== "/");
-
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight">
-            Welcome to CAMPUS OS
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Your personal command centre for college life, learning, and
-            projects.
-          </p>
-        </div>
-        <Badge variant="secondary">Milestone 1: App Shell Ready</Badge>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {modules.map((mod) => {
-          const Icon = mod.icon;
-          return (
-            <Card key={mod.href} className="flex flex-col justify-between">
-              <CardHeader className="pb-2">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-base">{mod.label}</CardTitle>
-                  <Icon className="size-4 text-muted-foreground" />
-                </div>
-                <CardDescription>{mod.description}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Link href={mod.href}>
-                  <Button variant="outline" size="sm" className="w-full">
-                    Open {mod.label}
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-    </div>
+    <Suspense
+      fallback={
+        <Card>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            Loading dashboard...
+          </CardContent>
+        </Card>
+      }
+    >
+      <DashboardLoader />
+    </Suspense>
   );
 }
