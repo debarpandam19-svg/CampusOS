@@ -1,28 +1,28 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Calendar,
   CheckCircle2,
   Circle,
   Clock,
+  FolderKanban,
   Pencil,
   Plus,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { cn, getLocalDateIso } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -34,10 +34,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Task, TaskPriority, TaskStatus } from "@/types/database";
-import { TaskFormDialog } from "./task-form-dialog";
+import {
+  TaskFormDialog,
+  type TaskProjectOption,
+  type TaskSubjectOption,
+} from "./task-form-dialog";
 
 interface TaskManagerProps {
   initialTasks: Task[];
+  initialSubjects?: TaskSubjectOption[];
+  initialProjects?: TaskProjectOption[];
+  initialSearchQuery?: string;
   initialError?: string | null;
 }
 
@@ -75,21 +82,26 @@ function formatDueDate(isoDate: string | null): {
     { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }
   );
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalDateIso();
   return { text: display, isOverdue: datePart < today };
 }
 
 export function TaskManager({
   initialTasks,
+  initialSubjects = [],
+  initialProjects = [],
+  initialSearchQuery = "",
   initialError = null,
 }: TaskManagerProps) {
   const router = useRouter();
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [subjects, setSubjects] = useState<TaskSubjectOption[]>(initialSubjects);
+  const [projects, setProjects] = useState<TaskProjectOption[]>(initialProjects);
   const [statusFilter, setStatusFilter] = useState<"all" | TaskStatus>("all");
   const [priorityFilter, setPriorityFilter] = useState<"all" | TaskPriority>(
     "all"
   );
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -106,6 +118,16 @@ export function TaskManager({
       { pending: 0, in_progress: 0, completed: 0 }
     );
   }, [tasks]);
+
+  const subjectById = useMemo(
+    () => new Map(subjects.map((s) => [s.id, s])),
+    [subjects]
+  );
+
+  const projectById = useMemo(
+    () => new Map(projects.map((p) => [p.id, p])),
+    [projects]
+  );
 
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -127,13 +149,38 @@ export function TaskManager({
     setRefreshing(true);
     setError(null);
     try {
-      const response = await fetch("/api/tasks", { cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) {
-        setError(data?.error ?? "Failed to refresh tasks.");
+      const [tasksRes, subjectsRes, projectsRes] = await Promise.all([
+        fetch("/api/tasks", { cache: "no-store" }),
+        fetch("/api/subjects", { cache: "no-store" }),
+        fetch("/api/projects", { cache: "no-store" }),
+      ]);
+      const tasksData = await tasksRes.json();
+      if (!tasksRes.ok) {
+        setError(tasksData?.error ?? "Failed to refresh tasks.");
         return;
       }
-      setTasks(data.tasks as Task[]);
+      setTasks(tasksData.tasks as Task[]);
+
+      if (subjectsRes.ok) {
+        const subjectsData = await subjectsRes.json();
+        setSubjects(
+          (subjectsData.subjects ?? []).map((s: TaskSubjectOption) => ({
+            id: s.id,
+            name: s.name,
+            code: s.code,
+            color: s.color,
+          }))
+        );
+      }
+      if (projectsRes.ok) {
+        const projectsData = await projectsRes.json();
+        setProjects(
+          (projectsData.projects ?? []).map((p: TaskProjectOption) => ({
+            id: p.id,
+            title: p.title,
+          }))
+        );
+      }
       router.refresh();
     } catch {
       setError("Network error while loading tasks.");
@@ -226,6 +273,7 @@ export function TaskManager({
           <Button
             variant="outline"
             size="sm"
+            className="rounded-xl bg-card"
             onClick={refreshFromApi}
             disabled={refreshing}
           >
@@ -234,48 +282,52 @@ export function TaskManager({
             />
             Refresh
           </Button>
-          <Button size="sm" onClick={openCreateDialog}>
+          <Button
+            size="sm"
+            className="rounded-xl bg-pastel-pink text-pastel-pink-fg hover:brightness-95 font-semibold"
+            onClick={openCreateDialog}
+          >
             <Plus className="size-4" />
             New Task
           </Button>
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription className="flex items-center gap-1.5">
+      {/* Pastel Summary Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl bg-pastel-amber p-4 text-pastel-amber-fg">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold opacity-90">Pending</span>
+            <span className="flex size-7 items-center justify-center rounded-full bg-white/80">
               <Circle className="size-3.5" />
-              Pending
-            </CardDescription>
-            <CardTitle className="text-2xl">{counts.pending}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription className="flex items-center gap-1.5">
+            </span>
+          </div>
+          <p className="mt-2 text-3xl font-bold tabular-nums">{counts.pending}</p>
+        </div>
+        <div className="rounded-2xl bg-pastel-sky p-4 text-pastel-sky-fg">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold opacity-90">In Progress</span>
+            <span className="flex size-7 items-center justify-center rounded-full bg-white/80">
               <Clock className="size-3.5" />
-              In Progress
-            </CardDescription>
-            <CardTitle className="text-2xl">{counts.in_progress}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription className="flex items-center gap-1.5">
+            </span>
+          </div>
+          <p className="mt-2 text-3xl font-bold tabular-nums">{counts.in_progress}</p>
+        </div>
+        <div className="rounded-2xl bg-pastel-mint p-4 text-pastel-mint-fg">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold opacity-90">Completed</span>
+            <span className="flex size-7 items-center justify-center rounded-full bg-white/80">
               <CheckCircle2 className="size-3.5" />
-              Completed
-            </CardDescription>
-            <CardTitle className="text-2xl">{counts.completed}</CardTitle>
-          </CardHeader>
-        </Card>
+            </span>
+          </div>
+          <p className="mt-2 text-3xl font-bold tabular-nums">{counts.completed}</p>
+        </div>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           {error}
         </div>
@@ -283,12 +335,18 @@ export function TaskManager({
 
       {/* Filter Bar */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="inline-flex flex-wrap gap-1 rounded-2xl bg-muted/80 p-1">
           {STATUS_FILTERS.map((filter) => (
             <Button
               key={filter.value}
               size="sm"
-              variant={statusFilter === filter.value ? "default" : "outline"}
+              variant="ghost"
+              className={cn(
+                "rounded-xl px-3.5 text-xs font-semibold",
+                statusFilter === filter.value
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
               onClick={() => setStatusFilter(filter.value)}
             >
               {filter.label}
@@ -298,12 +356,12 @@ export function TaskManager({
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative w-full sm:w-56">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search tasks..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8"
+              className="rounded-full bg-card pl-9"
               aria-label="Search tasks"
             />
           </div>
@@ -313,7 +371,7 @@ export function TaskManager({
               if (val) setPriorityFilter(val as "all" | TaskPriority);
             }}
           >
-            <SelectTrigger className="w-full sm:w-36" aria-label="Filter by priority">
+            <SelectTrigger className="w-full rounded-full bg-card sm:w-36" aria-label="Filter by priority">
               <SelectValue>
                 {priorityFilter === "all"
                   ? "All Priorities"
@@ -359,12 +417,18 @@ export function TaskManager({
             const isBusy = busyId === task.id;
             const priorityMeta = PRIORITY_BADGE[task.priority];
             const due = formatDueDate(task.due_date);
+            const linkedSubject = task.subject_id
+              ? subjectById.get(task.subject_id)
+              : undefined;
+            const linkedProject = task.project_id
+              ? projectById.get(task.project_id)
+              : undefined;
 
             return (
               <Card
                 key={task.id}
                 className={cn(
-                  "transition-opacity",
+                  "rounded-2xl shadow-2xs transition-all hover:shadow-xs",
                   isCompleted && "opacity-75",
                   isBusy && "pointer-events-none opacity-60"
                 )}
@@ -390,7 +454,9 @@ export function TaskManager({
                           {task.title}
                         </span>
                         {task.status === "in_progress" && (
-                          <Badge variant="default">In Progress</Badge>
+                          <Badge className="rounded-full bg-pastel-sky text-pastel-sky-fg border-0">
+                            In Progress
+                          </Badge>
                         )}
                       </div>
 
@@ -401,12 +467,39 @@ export function TaskManager({
                       )}
 
                       <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        <Badge variant={priorityMeta.variant}>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "rounded-full border-0 font-semibold",
+                            task.priority === "high"
+                              ? "bg-pastel-pink text-pastel-pink-fg"
+                              : task.priority === "medium"
+                                ? "bg-pastel-amber text-pastel-amber-fg"
+                                : "bg-pastel-sky text-pastel-sky-fg"
+                          )}
+                        >
                           {priorityMeta.label}
                         </Badge>
                         <Badge variant="outline">
                           {CATEGORY_LABEL[task.category]}
                         </Badge>
+                        {linkedSubject && (
+                          <Badge variant="outline" className="gap-1.5">
+                            <span
+                              className="size-2 rounded-full"
+                              style={{ backgroundColor: linkedSubject.color }}
+                            />
+                            {linkedSubject.code ?? linkedSubject.name}
+                          </Badge>
+                        )}
+                        {linkedProject && (
+                          <Badge variant="outline" className="gap-1">
+                            <FolderKanban className="size-3" />
+                            <span className="max-w-40 truncate">
+                              {linkedProject.title}
+                            </span>
+                          </Badge>
+                        )}
                         {due.text && (
                           <span
                             className={cn(
@@ -427,6 +520,15 @@ export function TaskManager({
                   </div>
 
                   <div className="flex items-center justify-end gap-1.5 shrink-0">
+                    <Link
+                      href={`/assistant?taskId=${task.id}&mode=breakdown`}
+                      aria-label={`Ask AI about "${task.title}"`}
+                      title="Ask AI / Break down this task"
+                      className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-pastel-sky hover:text-pastel-sky-fg"
+                    >
+                      <Sparkles className="size-4" />
+                    </Link>
+
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -477,6 +579,8 @@ export function TaskManager({
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         editingTask={editingTask}
+        subjects={subjects}
+        projects={projects}
         onSaved={handleSaved}
       />
     </div>

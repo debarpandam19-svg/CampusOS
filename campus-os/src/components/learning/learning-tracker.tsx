@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -9,6 +10,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 
@@ -237,6 +239,7 @@ export function LearningTracker({
           <Button
             variant="outline"
             size="sm"
+            className="rounded-xl bg-card"
             onClick={refreshFromApi}
             disabled={refreshing}
           >
@@ -247,6 +250,7 @@ export function LearningTracker({
           </Button>
           <Button
             size="sm"
+            className="rounded-xl bg-pastel-pink text-pastel-pink-fg hover:brightness-95 font-semibold"
             onClick={() => {
               setEditingSubject(null);
               setSubjectDialogOpen(true);
@@ -258,28 +262,28 @@ export function LearningTracker({
         </div>
       </div>
 
-      {/* Overall Progress Summary */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="text-base">Overall Progress</CardTitle>
-              <CardDescription>
-                {summary.totalSubjects} subject
-                {summary.totalSubjects === 1 ? "" : "s"} &middot;{" "}
-                {summary.completedTopics} of {summary.totalTopics} topics
-                completed
-              </CardDescription>
-            </div>
-            <span className="text-xl font-bold tabular-nums">
-              {summary.overallPercent}%
-            </span>
+      {/* Pastel Overall Progress Hero */}
+      <div className="rounded-2xl bg-pastel-sky p-5 text-pastel-sky-fg">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider opacity-75">
+              Overall Syllabus Progress
+            </p>
+            <p className="mt-0.5 text-sm font-medium">
+              {summary.totalSubjects} subject
+              {summary.totalSubjects === 1 ? "" : "s"} &middot;{" "}
+              {summary.completedTopics} of {summary.totalTopics} topics
+              completed
+            </p>
           </div>
-        </CardHeader>
-        <CardContent>
+          <span className="inline-flex w-fit items-center rounded-full bg-white/85 px-4 py-1 text-xl font-bold tabular-nums">
+            {summary.overallPercent}%
+          </span>
+        </div>
+        <div className="mt-4 rounded-full bg-white/60 p-1">
           <Progress value={summary.overallPercent} />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {error && (
         <div
@@ -321,8 +325,15 @@ export function LearningTracker({
             return (
               <Card
                 key={subject.id}
-                className={cn(isSubjectBusy && "pointer-events-none opacity-60")}
+                className={cn(
+                  "overflow-hidden rounded-2xl shadow-2xs",
+                  isSubjectBusy && "pointer-events-none opacity-60"
+                )}
               >
+                <div
+                  className="h-1.5 w-full"
+                  style={{ backgroundColor: subject.color }}
+                />
                 <CardHeader className="pb-3">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex items-start gap-2.5 min-w-0">
@@ -364,6 +375,14 @@ export function LearningTracker({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <Link
+                        href={`/assistant?subjectId=${subject.id}&mode=explain`}
+                        className="inline-flex h-6 items-center gap-1 rounded-lg border bg-pastel-sky px-2.5 text-xs font-medium text-pastel-sky-fg transition-opacity hover:opacity-85"
+                      >
+                        <Sparkles className="size-3" />
+                        Ask AI
+                      </Link>
+
                       <Button
                         size="xs"
                         variant="outline"

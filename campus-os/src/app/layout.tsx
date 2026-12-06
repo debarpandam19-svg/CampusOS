@@ -17,6 +17,9 @@ export const metadata: Metadata = {
   title: "CAMPUS OS — Personal Command Centre",
   description:
     "Manage college life, academic tasks, learning progress, and personal projects.",
+  other: {
+    "darkreader-lock": "true",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

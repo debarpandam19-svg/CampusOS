@@ -9,7 +9,11 @@ import {
   createTaskSchema,
   listTasksQuerySchema,
 } from "@/lib/validators/tasks";
-import { createTask, listTasks } from "@/services/tasks.service";
+import {
+  createTask,
+  listTasks,
+  RelatedRecordNotFoundError,
+} from "@/services/tasks.service";
 
 export async function GET(request: Request) {
   try {
@@ -47,6 +51,9 @@ export async function POST(request: Request) {
     const task = await createTask(supabase, parsed.data);
     return NextResponse.json({ task }, { status: 201 });
   } catch (err) {
+    if (err instanceof RelatedRecordNotFoundError) {
+      return NextResponse.json({ error: err.message }, { status: 404 });
+    }
     return serverErrorResponse(err, "Failed to create task");
   }
 }

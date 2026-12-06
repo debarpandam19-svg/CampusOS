@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getLocalDateIso } from "@/lib/utils";
 import {
   listSubjectsWithTopics,
   type SubjectWithTopics,
@@ -72,10 +73,11 @@ export async function getDashboardOverview(
     listProjectsWithMilestones(supabase),
   ]);
 
-  const today = new Date().toISOString().slice(0, 10);
-  const sevenDaysLater = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  const now = new Date();
+  const today = getLocalDateIso(now);
+  const sevenDaysLater = getLocalDateIso(
+    new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+  );
 
   const openTasks = allTasks.filter((t) => t.status !== "completed");
   const pending = allTasks.filter((t) => t.status === "pending").length;

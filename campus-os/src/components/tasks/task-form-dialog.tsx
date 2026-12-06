@@ -23,16 +23,25 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type {
+  Project,
+  Subject,
   Task,
   TaskCategory,
   TaskPriority,
   TaskStatus,
 } from "@/types/database";
 
+export type TaskSubjectOption = Pick<Subject, "id" | "name" | "code" | "color">;
+export type TaskProjectOption = Pick<Project, "id" | "title">;
+
+const NONE_OPTION = "__none__";
+
 interface TaskFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingTask: Task | null;
+  subjects?: TaskSubjectOption[];
+  projects?: TaskProjectOption[];
   onSaved: (task: Task, isEdit: boolean) => void;
 }
 
@@ -56,6 +65,8 @@ const STATUS_LABELS: Record<TaskStatus, string> = {
 
 function TaskFormBody({
   editingTask,
+  subjects = [],
+  projects = [],
   onOpenChange,
   onSaved,
 }: Omit<TaskFormDialogProps, "open">) {
@@ -77,8 +88,17 @@ function TaskFormBody({
   const [dueDate, setDueDate] = useState(
     editingTask?.due_date ? editingTask.due_date.slice(0, 10) : ""
   );
+  const [subjectId, setSubjectId] = useState<string>(
+    editingTask?.subject_id ?? NONE_OPTION
+  );
+  const [projectId, setProjectId] = useState<string>(
+    editingTask?.project_id ?? NONE_OPTION
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const selectedSubject = subjects.find((s) => s.id === subjectId);
+  const selectedProject = projects.find((p) => p.id === projectId);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -98,6 +118,8 @@ function TaskFormBody({
       status,
       category,
       due_date: dueDate || null,
+      subject_id: subjectId === NONE_OPTION ? null : subjectId,
+      project_id: projectId === NONE_OPTION ? null : projectId,
     };
 
     try {
@@ -234,6 +256,65 @@ function TaskFormBody({
         />
       </div>
 
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label>Subject (optional)</Label>
+          <Select
+            value={subjectId}
+            onValueChange={(val) => {
+              if (val) setSubjectId(val);
+            }}
+          >
+            <SelectTrigger className="w-full" aria-label="Subject">
+              <SelectValue>
+                {subjectId === NONE_OPTION
+                  ? "No subject"
+                  : selectedSubject
+                    ? `${selectedSubject.name}${
+                        selectedSubject.code ? ` (${selectedSubject.code})` : ""
+                      }`
+                    : "Selected subject"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE_OPTION}>No subject</SelectItem>
+              {subjects.map((subject) => (
+                <SelectItem key={subject.id} value={subject.id}>
+                  {subject.name}
+                  {subject.code ? ` (${subject.code})` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label>Project (optional)</Label>
+          <Select
+            value={projectId}
+            onValueChange={(val) => {
+              if (val) setProjectId(val);
+            }}
+          >
+            <SelectTrigger className="w-full" aria-label="Project">
+              <SelectValue>
+                {projectId === NONE_OPTION
+                  ? "No project"
+                  : selectedProject?.title ?? "Selected project"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE_OPTION}>No project</SelectItem>
+              {projects.map((project) => (
+                <SelectItem key={project.id} value={project.id}>
+                  {project.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
       <DialogFooter className="gap-2 pt-2">
         <Button
           type="button"
@@ -256,6 +337,8 @@ export function TaskFormDialog({
   open,
   onOpenChange,
   editingTask,
+  subjects = [],
+  projects = [],
   onSaved,
 }: TaskFormDialogProps) {
   const isEdit = editingTask !== null;
@@ -276,6 +359,8 @@ export function TaskFormDialog({
           <TaskFormBody
             key={editingTask?.id ?? "new"}
             editingTask={editingTask}
+            subjects={subjects}
+            projects={projects}
             onOpenChange={onOpenChange}
             onSaved={onSaved}
           />

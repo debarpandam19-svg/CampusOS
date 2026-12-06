@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Calendar,
@@ -12,6 +13,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 
@@ -292,6 +294,7 @@ export function ProjectManager({
           <Button
             variant="outline"
             size="sm"
+            className="rounded-xl bg-card"
             onClick={refreshFromApi}
             disabled={refreshing}
           >
@@ -302,6 +305,7 @@ export function ProjectManager({
           </Button>
           <Button
             size="sm"
+            className="rounded-xl bg-pastel-pink text-pastel-pink-fg hover:brightness-95 font-semibold"
             onClick={() => {
               setEditingProject(null);
               setProjectDialogOpen(true);
@@ -313,38 +317,30 @@ export function ProjectManager({
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription>Total Projects</CardDescription>
-            <CardTitle className="text-2xl">{projects.length}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription>Planning</CardDescription>
-            <CardTitle className="text-2xl">{counts.planning}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription>In Progress</CardDescription>
-            <CardTitle className="text-2xl">{counts.in_progress}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-1">
-            <CardDescription>Completed</CardDescription>
-            <CardTitle className="text-2xl">{counts.completed}</CardTitle>
-          </CardHeader>
-        </Card>
+      {/* Pastel Summary Cards */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl bg-pastel-lavender p-4 text-pastel-lavender-fg">
+          <p className="text-xs font-semibold opacity-90">Total Projects</p>
+          <p className="mt-2 text-3xl font-bold tabular-nums">{projects.length}</p>
+        </div>
+        <div className="rounded-2xl bg-pastel-sky p-4 text-pastel-sky-fg">
+          <p className="text-xs font-semibold opacity-90">Planning</p>
+          <p className="mt-2 text-3xl font-bold tabular-nums">{counts.planning}</p>
+        </div>
+        <div className="rounded-2xl bg-pastel-amber p-4 text-pastel-amber-fg">
+          <p className="text-xs font-semibold opacity-90">In Progress</p>
+          <p className="mt-2 text-3xl font-bold tabular-nums">{counts.in_progress}</p>
+        </div>
+        <div className="rounded-2xl bg-pastel-mint p-4 text-pastel-mint-fg">
+          <p className="text-xs font-semibold opacity-90">Completed</p>
+          <p className="mt-2 text-3xl font-bold tabular-nums">{counts.completed}</p>
+        </div>
       </div>
 
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           {error}
         </div>
@@ -352,12 +348,18 @@ export function ProjectManager({
 
       {/* Filter Bar */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="inline-flex flex-wrap gap-1 rounded-2xl bg-muted/80 p-1">
           {STATUS_FILTERS.map((filter) => (
             <Button
               key={filter.value}
               size="sm"
-              variant={statusFilter === filter.value ? "default" : "outline"}
+              variant="ghost"
+              className={cn(
+                "rounded-xl px-3.5 text-xs font-semibold",
+                statusFilter === filter.value
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
               onClick={() => setStatusFilter(filter.value)}
             >
               {filter.label}
@@ -366,12 +368,12 @@ export function ProjectManager({
         </div>
 
         <div className="relative w-full md:w-64">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search projects..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8"
+            className="rounded-full bg-card pl-9"
             aria-label="Search projects"
           />
         </div>
@@ -417,7 +419,10 @@ export function ProjectManager({
             return (
               <Card
                 key={project.id}
-                className={cn(isProjectBusy && "pointer-events-none opacity-60")}
+                className={cn(
+                  "rounded-2xl shadow-2xs",
+                  isProjectBusy && "pointer-events-none opacity-60"
+                )}
               >
                 <CardHeader className="pb-3">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -481,6 +486,14 @@ export function ProjectManager({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <Link
+                        href={`/assistant?projectId=${project.id}&mode=breakdown`}
+                        className="inline-flex h-6 items-center gap-1 rounded-lg border bg-pastel-sky px-2.5 text-xs font-medium text-pastel-sky-fg transition-opacity hover:opacity-85"
+                      >
+                        <Sparkles className="size-3" />
+                        Ask AI
+                      </Link>
+
                       <Button
                         size="xs"
                         variant="outline"

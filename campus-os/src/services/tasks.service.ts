@@ -6,6 +6,17 @@ import type {
 } from "@/lib/validators/tasks";
 import type { Task } from "@/types/database";
 
+export class RelatedRecordNotFoundError extends Error {
+  constructor(message = "Linked subject or project not found") {
+    super(message);
+    this.name = "RelatedRecordNotFoundError";
+  }
+}
+
+function isForeignKeyOrRlsRelationError(code?: string): boolean {
+  return code === "23503" || code === "42501";
+}
+
 /**
  * Lists tasks ordered by nearest due date first (nulls last), then newest created.
  */
@@ -83,6 +94,9 @@ export async function createTask(
     .single();
 
   if (error) {
+    if (isForeignKeyOrRlsRelationError(error.code)) {
+      throw new RelatedRecordNotFoundError();
+    }
     throw new Error(`Failed to create task: ${error.message}`);
   }
 
@@ -105,6 +119,9 @@ export async function updateTask(
     .maybeSingle();
 
   if (error) {
+    if (isForeignKeyOrRlsRelationError(error.code)) {
+      throw new RelatedRecordNotFoundError();
+    }
     throw new Error(`Failed to update task: ${error.message}`);
   }
 

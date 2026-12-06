@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalNullableText, uuidSchema } from "./common";
 
 export const taskPrioritySchema = z.enum(["low", "medium", "high"]);
 export const taskStatusSchema = z.enum(["pending", "in_progress", "completed"]);
@@ -7,17 +8,6 @@ export const taskCategorySchema = z.enum([
   "reminder",
   "general",
 ]);
-
-export const uuidSchema = z.string().uuid("Invalid ID format");
-
-const optionalNullableText = (maxLen: number, label: string) =>
-  z
-    .string()
-    .trim()
-    .max(maxLen, `${label} must be ${maxLen} characters or less`)
-    .transform((val) => (val === "" ? null : val))
-    .nullable()
-    .optional();
 
 const optionalNullableUuid = z
   .union([uuidSchema, z.literal(""), z.null()])

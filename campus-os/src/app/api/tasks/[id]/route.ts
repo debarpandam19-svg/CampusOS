@@ -5,8 +5,14 @@ import {
   validationErrorResponse,
 } from "@/lib/api-response";
 import { requireAuthenticatedUser } from "@/lib/supabase/server";
-import { updateTaskSchema, uuidSchema } from "@/lib/validators/tasks";
-import { deleteTask, getTaskById, updateTask } from "@/services/tasks.service";
+import { uuidSchema } from "@/lib/validators/common";
+import { updateTaskSchema } from "@/lib/validators/tasks";
+import {
+  deleteTask,
+  getTaskById,
+  RelatedRecordNotFoundError,
+  updateTask,
+} from "@/services/tasks.service";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -56,6 +62,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
     return NextResponse.json({ task });
   } catch (err) {
+    if (err instanceof RelatedRecordNotFoundError) {
+      return NextResponse.json({ error: err.message }, { status: 404 });
+    }
     return serverErrorResponse(err, "Failed to update task");
   }
 }
