@@ -9,7 +9,6 @@ import {
   FolderKanban,
   MoreHorizontal,
   Plus,
-  Sparkles,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -20,8 +19,15 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DashboardAskAiButton } from "@/components/dashboard/dashboard-ask-ai";
+import { LocalDeadline } from "@/components/shared/local-deadline";
 import { Progress } from "@/components/ui/progress";
-import { getLocalDateIso } from "@/lib/utils";
+import {
+  formatDeadlineDisplay,
+  getDeadlineLocalDateKey,
+  getLocalDateIso,
+  isDeadlineOverdue,
+} from "@/lib/utils";
 import type { DashboardOverview } from "@/services/dashboard.service";
 import type { ProjectStatus, Task, TaskPriority } from "@/types/database";
 
@@ -51,15 +57,6 @@ const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
 
 const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const SCHEDULE_SLOTS = ["Focus", "Deadlines", "Review"];
-
-function formatDate(isoOrDate: string | null): string {
-  if (!isoOrDate) return "";
-  const [year, month, day] = isoOrDate.slice(0, 10).split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(
-    undefined,
-    { month: "short", day: "numeric", timeZone: "UTC" }
-  );
-}
 
 function buildCurrentWeekDays(generatedAt: string): {
   label: string;
@@ -206,7 +203,8 @@ function TaskBreakdownDonut({
 
 export function DashboardView({ overview, error = null }: DashboardViewProps) {
   const openCount = overview.tasks.pending + overview.tasks.inProgress;
-  const todayIso = getLocalDateIso(new Date(overview.generatedAt));
+  const generatedAtDate = new Date(overview.generatedAt);
+  const todayIso = getLocalDateIso(generatedAtDate);
   const monthLabel = new Date(`${todayIso}T00:00:00.000Z`).toLocaleDateString(
     undefined,
     { month: "long", year: "numeric", timeZone: "UTC" }
@@ -215,8 +213,8 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
   const weekDays = buildCurrentWeekDays(todayIso);
   const tasksByDate = new Map<string, Task[]>();
   for (const task of overview.tasks.upcoming) {
-    if (!task.due_date) continue;
-    const dateKey = task.due_date.slice(0, 10);
+    const dateKey = getDeadlineLocalDateKey(task.due_date);
+    if (!dateKey) continue;
     const bucket = tasksByDate.get(dateKey) ?? [];
     bucket.push(task);
     tasksByDate.set(dateKey, bucket);
@@ -398,7 +396,11 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
                             {slotTask && (
                               <Link
                                 href="/tasks"
-                                title={slotTask.title}
+                                title={
+                                  slotTask.due_date
+                                    ? `${slotTask.title} (${formatDeadlineDisplay(slotTask.due_date, { includeYear: false })})`
+                                    : slotTask.title
+                                }
                                 className={`w-full truncate rounded-lg px-2 py-1 text-[11px] font-semibold transition-opacity hover:opacity-85 ${PRIORITY_PILL[slotTask.priority]
                                   }`}
                               >
@@ -540,6 +542,16 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
                             %)
                           </span>
                         </div>
+                        {project.target_date && (
+                          <p className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+                            <Calendar className="size-3" />
+                            <LocalDeadline
+                              value={project.target_date}
+                              includeYear={false}
+                              prefix="Deadline: "
+                            />
+                          </p>
+                        )}
                         <Progress value={project.progressPercent} />
                       </div>
                     ))}
@@ -578,13 +590,7 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
                 <span>New Project</span>
                 <Plus className="size-4" />
               </Link>
-              <Link
-                href="/assistant"
-                className="flex h-11 items-center justify-between rounded-2xl bg-pastel-sky px-4 text-sm font-semibold text-pastel-sky-fg transition-transform hover:-translate-y-0.5"
-              >
-                <span>Ask AI</span>
-                <Sparkles className="size-4" />
-              </Link>
+              <DashboardAskAiButton />
             </div>
           </div>
 
@@ -615,8 +621,10 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
               ) : (
                 <div className="space-y-2.5">
                   {overview.tasks.upcoming.map((task) => {
-                    const duePart = task.due_date?.slice(0, 10) ?? null;
-                    const isOverdue = Boolean(duePart && duePart < todayIso);
+                    const isOverdue = isDeadlineOverdue(
+                      task.due_date,
+                      generatedAtDate
+                    );
 
                     return (
                       <Link
@@ -636,7 +644,7 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
                           </p>
                           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                             <span className="capitalize">{task.category}</span>
-                            {duePart && (
+                            {task.due_date && (
                               <span
                                 className={
                                   isOverdue
@@ -645,9 +653,12 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
                                 }
                               >
                                 &middot; <Calendar className="size-3" />
-                                {isOverdue
-                                  ? `Overdue (${formatDate(duePart)})`
-                                  : formatDate(duePart)}
+                                <LocalDeadline
+                                  value={task.due_date}
+                                  includeYear={false}
+                                  prefix={isOverdue ? "Overdue (" : ""}
+                                />
+                                {isOverdue ? ")" : ""}
                               </span>
                             )}
                           </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,11 +10,15 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 
+import { matchesSearchQuery } from "@/lib/search-match";
 import { cn } from "@/lib/utils";
+import { useOptionalAssistant } from "@/components/assistant/assistant-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,6 +29,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import type { SubjectWithTopics } from "@/services/learning.service";
 import type { Subject, Topic } from "@/types/database";
@@ -33,6 +38,7 @@ import { TopicFormDialog } from "./topic-form-dialog";
 
 interface LearningTrackerProps {
   initialSubjects: SubjectWithTopics[];
+  initialSearchQuery?: string;
   initialError?: string | null;
 }
 
@@ -56,11 +62,20 @@ function recomputeSubject(
 
 export function LearningTracker({
   initialSubjects,
+  initialSearchQuery = "",
   initialError = null,
 }: LearningTrackerProps) {
   const router = useRouter();
+  const assistant = useOptionalAssistant();
   const [subjects, setSubjects] =
     useState<SubjectWithTopics[]>(initialSubjects);
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialSearchQuery);
+  if (prevInitialQuery !== initialSearchQuery) {
+    setPrevInitialQuery(initialSearchQuery);
+    setSearchQuery(initialSearchQuery);
+  }
+  const deferredSearch = useDeferredValue(searchQuery);
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [subjectDialogOpen, setSubjectDialogOpen] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
@@ -92,6 +107,33 @@ export function LearningTracker({
     return { totalSubjects, totalTopics, completedTopics, overallPercent };
   }, [subjects]);
 
+  const filteredSubjects = useMemo(() => {
+    const q = deferredSearch.trim();
+    if (!q) return subjects;
+
+    const results: SubjectWithTopics[] = [];
+    for (const subject of subjects) {
+      const subjectMatched = matchesSearchQuery(q, [
+        subject.name,
+        subject.code,
+      ]);
+      const matchingTopics = subject.topics.filter((topic) =>
+        matchesSearchQuery(q, [topic.title, topic.notes])
+      );
+
+      if (subjectMatched) {
+        results.push(
+          matchingTopics.length > 0
+            ? { ...subject, topics: matchingTopics }
+            : subject
+        );
+      } else if (matchingTopics.length > 0) {
+        results.push({ ...subject, topics: matchingTopics });
+      }
+    }
+    return results;
+  }, [subjects, deferredSearch]);
+
   async function refreshFromApi() {
     setRefreshing(true);
     setError(null);
@@ -120,6 +162,7 @@ export function LearningTracker({
       }
       return [...prev, recomputeSubject(saved, [])];
     });
+    void assistant?.refreshWorkspaceContext();
     router.refresh();
   }
 
@@ -137,6 +180,7 @@ export function LearningTracker({
       }
       setSubjects((prev) => prev.filter((s) => s.id !== subjectId));
       setConfirmDeleteSubjectId(null);
+      void assistant?.refreshWorkspaceContext();
       router.refresh();
     } catch {
       setError("Network error while deleting subject.");
@@ -294,31 +338,80 @@ export function LearningTracker({
         </div>
       )}
 
+      {/* Search Bar */}
+      {subjects.length > 0 && (
+        <div className="flex items-center justify-between gap-3">
+          <div className="relative w-full sm:w-72">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search subjects, topics, or notes..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="rounded-full bg-card pr-8 pl-9"
+              aria-label="Search learning subjects and topics"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear learning search"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+          {searchQuery.trim() && (
+            <span className="text-xs text-muted-foreground">
+              {filteredSubjects.length} of {subjects.length} subject
+              {subjects.length === 1 ? "" : "s"}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Subject List */}
-      {subjects.length === 0 ? (
+      {filteredSubjects.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <BookOpen className="mb-3 size-8 text-muted-foreground" />
-            <p className="text-sm font-medium">No subjects yet</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Add your courses or study areas, then break each down into topics.
+            <p className="text-sm font-medium">
+              {subjects.length === 0
+                ? "No subjects yet"
+                : `No results found for "${searchQuery.trim()}"`}
             </p>
-            <Button
-              size="sm"
-              className="mt-4"
-              onClick={() => {
-                setEditingSubject(null);
-                setSubjectDialogOpen(true);
-              }}
-            >
-              <Plus className="size-4" />
-              Add Your First Subject
-            </Button>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {subjects.length === 0
+                ? "Add your courses or study areas, then break each down into topics."
+                : "Try searching by subject name, course code, or topic title."}
+            </p>
+            {subjects.length === 0 ? (
+              <Button
+                size="sm"
+                className="mt-4"
+                onClick={() => {
+                  setEditingSubject(null);
+                  setSubjectDialogOpen(true);
+                }}
+              >
+                <Plus className="size-4" />
+                Add Your First Subject
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-4 rounded-full"
+                onClick={() => setSearchQuery("")}
+              >
+                Clear search
+              </Button>
+            )}
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-4">
-          {subjects.map((subject) => {
+          {filteredSubjects.map((subject) => {
             const isCollapsed = Boolean(collapsedIds[subject.id]);
             const isSubjectBusy = busyKey === `subject:${subject.id}`;
 
@@ -375,13 +468,29 @@ export function LearningTracker({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <Link
-                        href={`/assistant?subjectId=${subject.id}&mode=explain`}
-                        className="inline-flex h-6 items-center gap-1 rounded-lg border bg-pastel-sky px-2.5 text-xs font-medium text-pastel-sky-fg transition-opacity hover:opacity-85"
-                      >
-                        <Sparkles className="size-3" />
-                        Ask AI
-                      </Link>
+                      {assistant ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            assistant.openAssistant({
+                              mode: "explain",
+                              subjectId: subject.id,
+                            })
+                          }
+                          className="inline-flex h-6 items-center gap-1 rounded-lg border bg-pastel-sky px-2.5 text-xs font-medium text-pastel-sky-fg transition-opacity hover:opacity-85"
+                        >
+                          <Sparkles className="size-3" />
+                          Ask AI
+                        </button>
+                      ) : (
+                        <Link
+                          href={`/assistant?subjectId=${subject.id}&mode=explain`}
+                          className="inline-flex h-6 items-center gap-1 rounded-lg border bg-pastel-sky px-2.5 text-xs font-medium text-pastel-sky-fg transition-opacity hover:opacity-85"
+                        >
+                          <Sparkles className="size-3" />
+                          Ask AI
+                        </Link>
+                      )}
 
                       <Button
                         size="xs"

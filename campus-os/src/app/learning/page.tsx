@@ -10,12 +10,19 @@ import {
   type SubjectWithTopics,
 } from "@/services/learning.service";
 
-async function LearningLoader() {
+interface LearningPageProps {
+  searchParams: Promise<{ q?: string }>;
+}
+
+async function LearningLoader({ searchParams }: LearningPageProps) {
   await connection();
   const auth = await getOptionalAuthenticatedUser();
   if (!auth) {
     redirect("/login");
   }
+
+  const params = await searchParams;
+  const initialSearchQuery = params.q?.trim() ?? "";
 
   let initialSubjects: SubjectWithTopics[] = [];
   let initialError: string | null = null;
@@ -32,12 +39,13 @@ async function LearningLoader() {
   return (
     <LearningTracker
       initialSubjects={initialSubjects}
+      initialSearchQuery={initialSearchQuery}
       initialError={initialError}
     />
   );
 }
 
-export default function LearningPage() {
+export default function LearningPage(props: LearningPageProps) {
   return (
     <Suspense
       fallback={
@@ -48,7 +56,7 @@ export default function LearningPage() {
         </Card>
       }
     >
-      <LearningLoader />
+      <LearningLoader searchParams={props.searchParams} />
     </Suspense>
   );
 }

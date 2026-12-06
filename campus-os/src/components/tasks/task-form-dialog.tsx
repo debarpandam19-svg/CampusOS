@@ -22,6 +22,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { DeadlineFields } from "@/components/shared/deadline-fields";
+import {
+  combineLocalDeadlineToIso,
+  splitDeadlineForInputs,
+} from "@/lib/utils";
 import type {
   Project,
   Subject,
@@ -85,9 +90,9 @@ function TaskFormBody({
   const [category, setCategory] = useState<TaskCategory>(
     editingTask?.category ?? "general"
   );
-  const [dueDate, setDueDate] = useState(
-    editingTask?.due_date ? editingTask.due_date.slice(0, 10) : ""
-  );
+  const initialDeadline = splitDeadlineForInputs(editingTask?.due_date);
+  const [dueDate, setDueDate] = useState(initialDeadline.date);
+  const [dueTime, setDueTime] = useState(initialDeadline.time);
   const [subjectId, setSubjectId] = useState<string>(
     editingTask?.subject_id ?? NONE_OPTION
   );
@@ -117,7 +122,7 @@ function TaskFormBody({
       priority,
       status,
       category,
-      due_date: dueDate || null,
+      due_date: combineLocalDeadlineToIso(dueDate, dueTime),
       subject_id: subjectId === NONE_OPTION ? null : subjectId,
       project_id: projectId === NONE_OPTION ? null : projectId,
     };
@@ -246,15 +251,14 @@ function TaskFormBody({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label htmlFor="task-due-date">Due date (optional)</Label>
-        <Input
-          id="task-due-date"
-          type="date"
-          value={dueDate}
-          onChange={(e) => setDueDate(e.target.value)}
-        />
-      </div>
+      <DeadlineFields
+        idPrefix="task-due"
+        label="Due deadline (optional)"
+        date={dueDate}
+        time={dueTime}
+        onDateChange={setDueDate}
+        onTimeChange={setDueTime}
+      />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">

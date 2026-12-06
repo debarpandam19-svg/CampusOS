@@ -40,9 +40,9 @@ export const NAV_ITEMS: NavItem[] = [
     description: "Academic and personal project milestones",
   },
   {
-    label: "AI Assistant",
+    label: "Campus Mentor",
     href: "/assistant",
     icon: Sparkles,
-    description: "Gemini-powered study and planning helper",
+    description: "Warm, direct study and assignment mentor",
   },
 ];

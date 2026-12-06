@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { optionalNullableText, uuidSchema } from "./common";
+import {
+  optionalNullableDateTime,
+  optionalNullableText,
+  uuidSchema,
+} from "./common";
 
 export const projectStatusSchema = z.enum([
   "planning",
@@ -17,28 +21,9 @@ const safeHttpUrlSchema = z
     "Links must start with http:// or https://"
   );
 
-const optionalNullableDateString = z
-  .union([z.string().trim(), z.null()])
-  .transform((val, ctx) => {
-    if (val === null || val === "") return null;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Target date must use YYYY-MM-DD format",
-      });
-      return z.NEVER;
-    }
-    const parsed = new Date(`${val}T00:00:00.000Z`);
-    if (Number.isNaN(parsed.getTime())) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Invalid target date",
-      });
-      return z.NEVER;
-    }
-    return val;
-  })
-  .optional();
+const optionalNullableTargetDate = optionalNullableDateTime(
+  "target deadline date and time"
+);
 
 export const createProjectSchema = z.object({
   title: z
@@ -48,7 +33,7 @@ export const createProjectSchema = z.object({
     .max(200, "Project title must be 200 characters or less"),
   description: optionalNullableText(2000, "Description"),
   status: projectStatusSchema.default("planning"),
-  target_date: optionalNullableDateString,
+  target_date: optionalNullableTargetDate,
   links: z
     .array(safeHttpUrlSchema)
     .max(20, "You can attach up to 20 links per project")
@@ -65,7 +50,7 @@ export const updateProjectSchema = z
       .optional(),
     description: optionalNullableText(2000, "Description"),
     status: projectStatusSchema.optional(),
-    target_date: optionalNullableDateString,
+    target_date: optionalNullableTargetDate,
     links: z
       .array(safeHttpUrlSchema)
       .max(20, "You can attach up to 20 links per project")

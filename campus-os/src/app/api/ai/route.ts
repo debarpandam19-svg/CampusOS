@@ -4,14 +4,16 @@ import {
   serverErrorResponse,
   validationErrorResponse,
 } from "@/lib/api-response";
-import { GeminiApiError } from "@/lib/gemini/client";
+import { GeminiApiError, getAiCreditStatus } from "@/lib/gemini/client";
 import { requireAuthenticatedUser } from "@/lib/supabase/server";
 import { aiRequestSchema } from "@/lib/validators/ai";
 import { runAiAssistant } from "@/services/ai.service";
 
 export async function POST(request: Request) {
+  let activeUserId: string | null = null;
   try {
-    const { supabase } = await requireAuthenticatedUser(request);
+    const { supabase, user } = await requireAuthenticatedUser(request);
+    activeUserId = user.id;
 
     const body = await parseJsonBody(request);
     if (!body.ok) return body.response;
@@ -21,12 +23,20 @@ export async function POST(request: Request) {
       return validationErrorResponse(parsed.error);
     }
 
-    const result = await runAiAssistant(supabase, parsed.data);
-    return NextResponse.json({ result });
+    const result = await runAiAssistant(supabase, user.id, parsed.data);
+    return NextResponse.json({
+      result,
+      credits: result.credits,
+    });
   } catch (err) {
     if (err instanceof GeminiApiError) {
       return NextResponse.json(
-        { error: err.message },
+        {
+          error: err.message,
+          retryAfterSeconds: err.retryAfterSeconds ?? null,
+          retryAt: err.retryAt ?? null,
+          credits: activeUserId ? getAiCreditStatus(activeUserId) : null,
+        },
         { status: err.statusCode }
       );
     }

@@ -9,14 +9,17 @@ import {
   GraduationCap,
   LogOut,
   Menu,
-  Search,
   Sparkles,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import {
+  AssistantProvider,
+  useOptionalAssistant,
+} from "@/components/assistant/assistant-context";
+import { FloatingAssistant } from "@/components/assistant/floating-assistant";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Sheet,
   SheetContent,
@@ -24,6 +27,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { GlobalSearch } from "./global-search";
 import { NAV_ITEMS } from "./nav-items";
 
 interface SidebarNavProps {
@@ -82,25 +86,42 @@ function BrandHeader() {
 }
 
 function AiSpotlightCard({ onNavigate }: { onNavigate?: () => void }) {
+  const assistant = useOptionalAssistant();
+  const pathname = usePathname();
+
   return (
     <div className="mx-3 mb-3 rounded-2xl bg-pastel-amber p-4 text-pastel-amber-fg">
       <div className="mb-2 flex items-center gap-1.5">
         <span className="inline-flex size-6 items-center justify-center rounded-full bg-white/80 text-emerald-700">
           <Sparkles className="size-3.5" />
         </span>
-        <span className="text-sm font-bold">AI Copilot</span>
+        <span className="text-sm font-bold">Campus Mentor</span>
       </div>
       <p className="text-xs leading-relaxed opacity-85">
         Break assignments into tasks and build study plans from your live data.
       </p>
-      <Link
-        href="/assistant"
-        onClick={onNavigate}
-        className="mt-3 inline-flex items-center gap-1 text-xs font-semibold underline-offset-4 hover:underline"
-      >
-        Open Assistant
-        <ArrowRight className="size-3.5" />
-      </Link>
+      {assistant && !pathname.startsWith("/assistant") ? (
+        <button
+          type="button"
+          onClick={() => {
+            onNavigate?.();
+            assistant.openAssistant();
+          }}
+          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold underline-offset-4 hover:underline"
+        >
+          Open Mentor Panel
+          <ArrowRight className="size-3.5" />
+        </button>
+      ) : (
+        <Link
+          href="/assistant"
+          onClick={onNavigate}
+          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold underline-offset-4 hover:underline"
+        >
+          Open Mentor
+          <ArrowRight className="size-3.5" />
+        </Link>
+      )}
     </div>
   );
 }
@@ -149,7 +170,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
-  const [quickSearch, setQuickSearch] = useState("");
   const pathname = usePathname();
   const router = useRouter();
 
@@ -195,26 +215,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }
 
-  function handleQuickSearch(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const q = quickSearch.trim();
-    if (!q) {
-      router.push("/tasks");
-      return;
-    }
-    const lower = q.toLowerCase();
-    if (lower === "learning" || lower === "subjects") {
-      router.push("/learning");
-    } else if (lower === "projects") {
-      router.push("/projects");
-    } else if (lower === "assistant" || lower === "ai") {
-      router.push("/assistant");
-    } else {
-      router.push(`/tasks?q=${encodeURIComponent(q)}`);
-    }
-    setQuickSearch("");
-  }
-
   if (isAuthPage) {
     return (
       <main className="min-h-screen bg-background px-4">{children}</main>
@@ -228,101 +228,93 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const userInitial = userEmail ? userEmail.charAt(0).toUpperCase() : "C";
 
   return (
-    <div className="flex min-h-screen bg-background">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
-        <BrandHeader />
-        <div className="flex-1 overflow-y-auto">
-          <SidebarNav />
-        </div>
-        <AiSpotlightCard />
-        <AccountFooter
-          userEmail={userEmail}
-          onSignOut={handleSignOut}
-          signingOut={signingOut}
-        />
-      </aside>
+    <AssistantProvider userEmail={userEmail}>
+      <div className="flex min-h-screen bg-background">
+        {/* Desktop Sidebar */}
+        <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
+          <BrandHeader />
+          <div className="flex-1 overflow-y-auto">
+            <SidebarNav />
+          </div>
+          <AiSpotlightCard />
+          <AccountFooter
+            userEmail={userEmail}
+            onSignOut={handleSignOut}
+            signingOut={signingOut}
+          />
+        </aside>
 
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border/70 bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 md:px-7">
-          <div className="flex items-center gap-3 min-w-0">
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="md:hidden rounded-xl"
-                    aria-label="Open navigation menu"
+        {/* Main Content Area */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Top Bar */}
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border/70 bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 md:px-7">
+            <div className="flex items-center gap-3 min-w-0">
+              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+                <SheetTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="md:hidden rounded-xl"
+                      aria-label="Open navigation menu"
+                    />
+                  }
+                >
+                  <Menu className="size-5" />
+                </SheetTrigger>
+                <SheetContent side="left" className="flex w-64 flex-col p-0">
+                  <SheetHeader className="p-0 text-left">
+                    <SheetTitle className="sr-only">
+                      CAMPUS OS Navigation
+                    </SheetTitle>
+                    <BrandHeader />
+                  </SheetHeader>
+                  <div className="flex-1 overflow-y-auto">
+                    <SidebarNav onNavigate={() => setMobileOpen(false)} />
+                  </div>
+                  <AiSpotlightCard onNavigate={() => setMobileOpen(false)} />
+                  <AccountFooter
+                    userEmail={userEmail}
+                    onSignOut={handleSignOut}
+                    signingOut={signingOut}
                   />
-                }
+                </SheetContent>
+              </Sheet>
+
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-bold tracking-tight md:text-xl">
+                  {currentPage.label}
+                </h1>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <GlobalSearch />
+
+              <Link
+                href="/tasks"
+                aria-label="Check upcoming tasks"
+                className="flex size-9 items-center justify-center rounded-full border border-border/80 bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
-                <Menu className="size-5" />
-              </SheetTrigger>
-              <SheetContent side="left" className="flex w-64 flex-col p-0">
-                <SheetHeader className="p-0 text-left">
-                  <SheetTitle className="sr-only">
-                    CAMPUS OS Navigation
-                  </SheetTitle>
-                  <BrandHeader />
-                </SheetHeader>
-                <div className="flex-1 overflow-y-auto">
-                  <SidebarNav onNavigate={() => setMobileOpen(false)} />
-                </div>
-                <AiSpotlightCard onNavigate={() => setMobileOpen(false)} />
-                <AccountFooter
-                  userEmail={userEmail}
-                  onSignOut={handleSignOut}
-                  signingOut={signingOut}
-                />
-              </SheetContent>
-            </Sheet>
+                <Bell className="size-4" />
+              </Link>
 
-            <div className="min-w-0">
-              <h1 className="truncate text-lg font-bold tracking-tight md:text-xl">
-                {currentPage.label}
-              </h1>
+              <div
+                title={userEmail ?? "Signed in"}
+                className="flex size-9 items-center justify-center rounded-full bg-pastel-pink text-xs font-bold text-pastel-pink-fg ring-2 ring-background shadow-2xs"
+              >
+                {userInitial}
+              </div>
             </div>
-          </div>
+          </header>
 
-          <div className="flex items-center gap-2.5">
-            <form
-              onSubmit={handleQuickSearch}
-              className="relative hidden sm:block sm:w-64 lg:w-72"
-            >
-              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={quickSearch}
-                onChange={(e) => setQuickSearch(e.target.value)}
-                placeholder="Jump to tasks, learning, projects..."
-                aria-label="Quick navigation search"
-                className="h-9 rounded-full border-border/80 bg-card pl-9 pr-4 text-xs shadow-2xs"
-              />
-            </form>
+          <main className="flex-1 p-4 pb-20 md:p-7 md:pb-24">
+            <div className="mx-auto w-full max-w-7xl">{children}</div>
+          </main>
+        </div>
 
-            <Link
-              href="/tasks"
-              aria-label="Check upcoming tasks"
-              className="flex size-9 items-center justify-center rounded-full border border-border/80 bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <Bell className="size-4" />
-            </Link>
-
-            <div
-              title={userEmail ?? "Signed in"}
-              className="flex size-9 items-center justify-center rounded-full bg-pastel-pink text-xs font-bold text-pastel-pink-fg ring-2 ring-background shadow-2xs"
-            >
-              {userInitial}
-            </div>
-          </div>
-        </header>
-
-        <main className="flex-1 p-4 md:p-7">
-          <div className="mx-auto w-full max-w-7xl">{children}</div>
-        </main>
+        <FloatingAssistant />
       </div>
-    </div>
+    </AssistantProvider>
   );
 }

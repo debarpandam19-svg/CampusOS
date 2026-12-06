@@ -56,6 +56,11 @@ export const aiContextSchema = z.object({
   includeOverview: z.boolean().default(false),
 });
 
+export const aiChatTurnSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  text: z.string().trim().min(1).max(6000),
+});
+
 export const aiRequestSchema = z
   .object({
     mode: aiModeSchema,
@@ -64,6 +69,10 @@ export const aiRequestSchema = z
       .trim()
       .min(1, "Please enter a prompt or topic")
       .max(6000, "Prompt must be 6000 characters or less"),
+    history: z
+      .array(aiChatTurnSchema)
+      .max(12, "Conversation history can include up to 12 turns")
+      .default([]),
     includeContext: z.boolean().optional(),
     context: aiContextSchema.optional(),
     attachments: z
@@ -104,6 +113,7 @@ export const breakdownResponseSchema = z.object({
 });
 
 export type AiMode = z.infer<typeof aiModeSchema>;
+export type AiChatTurnInput = z.infer<typeof aiChatTurnSchema>;
 export type AiAttachmentInput = z.infer<typeof aiAttachmentSchema>;
 export type AiContextInput = z.infer<typeof aiContextSchema>;
 export type AiRequestInput = z.infer<typeof aiRequestSchema>;

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getLocalDateIso } from "@/lib/utils";
+import { isDateOnlyValue, isDeadlineOverdue } from "@/lib/utils";
 import {
   listSubjectsWithTopics,
   type SubjectWithTopics,
@@ -74,10 +74,8 @@ export async function getDashboardOverview(
   ]);
 
   const now = new Date();
-  const today = getLocalDateIso(now);
-  const sevenDaysLater = getLocalDateIso(
-    new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
-  );
+  const nowMs = now.getTime();
+  const sevenDaysLaterMs = nowMs + 7 * 24 * 60 * 60 * 1000;
 
   const openTasks = allTasks.filter((t) => t.status !== "completed");
   const pending = allTasks.filter((t) => t.status === "pending").length;
@@ -88,10 +86,14 @@ export async function getDashboardOverview(
   let dueSoon = 0;
   for (const task of openTasks) {
     if (!task.due_date) continue;
-    const duePart = task.due_date.slice(0, 10);
-    if (duePart < today) {
+    if (isDeadlineOverdue(task.due_date, now)) {
       overdue += 1;
-    } else if (duePart <= sevenDaysLater) {
+      continue;
+    }
+    const dueMs = isDateOnlyValue(task.due_date)
+      ? new Date(`${task.due_date}T23:59:59.999Z`).getTime()
+      : new Date(task.due_date).getTime();
+    if (!Number.isNaN(dueMs) && dueMs <= sevenDaysLaterMs) {
       dueSoon += 1;
     }
   }

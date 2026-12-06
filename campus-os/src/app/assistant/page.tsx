@@ -3,16 +3,11 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  AssistantPanel,
-  type AssistantContextOption,
-} from "@/components/assistant/assistant-panel";
+import { AssistantPanel } from "@/components/assistant/assistant-panel";
 import { getOptionalAuthenticatedUser } from "@/lib/supabase/server";
 import { aiModeSchema, type AiMode } from "@/lib/validators/ai";
 import { uuidSchema } from "@/lib/validators/common";
-import { listSubjectsWithTopics } from "@/services/learning.service";
-import { listProjectsWithMilestones } from "@/services/projects.service";
-import { listTasks } from "@/services/tasks.service";
+import { getAssistantWorkspaceContext } from "@/services/assistant-context.service";
 
 interface AssistantPageProps {
   searchParams: Promise<{
@@ -31,35 +26,10 @@ async function AssistantGate({ searchParams }: AssistantPageProps) {
   }
 
   const params = await searchParams;
-  const [tasks, subjects, projects] = await Promise.all([
-    listTasks(auth.supabase).catch(() => []),
-    listSubjectsWithTopics(auth.supabase).catch(() => []),
-    listProjectsWithMilestones(auth.supabase).catch(() => []),
-  ]);
-
-  const contextOptions: AssistantContextOption[] = [
-    ...subjects.map((s) => ({
-      id: s.id,
-      type: "subject" as const,
-      label: s.code ? `${s.code}: ${s.name}` : s.name,
-      subtitle: `${s.completedTopics}/${s.totalTopics} topics (${s.progressPercent}%)`,
-      color: s.color,
-    })),
-    ...projects.map((p) => ({
-      id: p.id,
-      type: "project" as const,
-      label: p.title,
-      subtitle: `${p.status.replace("_", " ")} · ${p.completedMilestones}/${p.totalMilestones} milestones`,
-    })),
-    ...tasks.map((t) => ({
-      id: t.id,
-      type: "task" as const,
-      label: t.title,
-      subtitle: `${t.category} · ${t.priority} priority${
-        t.due_date ? ` · due ${t.due_date.slice(0, 10)}` : ""
-      }`,
-    })),
-  ];
+  const { contextOptions, credits } = await getAssistantWorkspaceContext(
+    auth.supabase,
+    auth.user.id
+  );
 
   const validTaskId = uuidSchema.safeParse(params.taskId).success
     ? params.taskId
@@ -71,11 +41,14 @@ async function AssistantGate({ searchParams }: AssistantPageProps) {
     ? params.projectId
     : undefined;
   const parsedMode = aiModeSchema.safeParse(params.mode);
-  const initialMode: AiMode = parsedMode.success ? parsedMode.data : "explain";
+  const initialMode: AiMode | undefined = parsedMode.success
+    ? parsedMode.data
+    : undefined;
 
   return (
     <AssistantPanel
       contextOptions={contextOptions}
+      initialCredits={credits}
       initialMode={initialMode}
       initialTaskIds={validTaskId ? [validTaskId] : []}
       initialSubjectIds={validSubjectId ? [validSubjectId] : []}
@@ -90,7 +63,7 @@ export default function AssistantPage(props: AssistantPageProps) {
       fallback={
         <Card className="rounded-2xl">
           <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            Loading AI assistant...
+            Loading Campus Mentor...
           </CardContent>
         </Card>
       }

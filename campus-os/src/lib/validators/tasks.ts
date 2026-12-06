@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { optionalNullableText, uuidSchema } from "./common";
+import {
+  optionalNullableDateTime,
+  optionalNullableText,
+  uuidSchema,
+} from "./common";
 
 export const taskPrioritySchema = z.enum(["low", "medium", "high"]);
 export const taskStatusSchema = z.enum(["pending", "in_progress", "completed"]);
@@ -14,21 +18,7 @@ const optionalNullableUuid = z
   .transform((val) => (val === "" ? null : val))
   .optional();
 
-const optionalNullableDueDate = z
-  .union([z.string().trim(), z.null()])
-  .transform((val, ctx) => {
-    if (val === null || val === "") return null;
-    const parsed = new Date(val);
-    if (Number.isNaN(parsed.getTime())) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Invalid due date format",
-      });
-      return z.NEVER;
-    }
-    return parsed.toISOString();
-  })
-  .optional();
+const optionalNullableDueDate = optionalNullableDateTime("due date and time");
 
 export const createTaskSchema = z.object({
   title: z

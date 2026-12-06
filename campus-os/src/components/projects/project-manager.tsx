@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,9 +15,13 @@ import {
   Search,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 
-import { cn } from "@/lib/utils";
+import { matchesSearchQuery } from "@/lib/search-match";
+import { cn, isDeadlineOverdue } from "@/lib/utils";
+import { useOptionalAssistant } from "@/components/assistant/assistant-context";
+import { LocalDeadline } from "@/components/shared/local-deadline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +41,7 @@ import { ProjectFormDialog } from "./project-form-dialog";
 
 interface ProjectManagerProps {
   initialProjects: ProjectWithMilestones[];
+  initialSearchQuery?: string;
   initialError?: string | null;
 }
 
@@ -79,26 +84,25 @@ function recomputeProject(
   };
 }
 
-function formatTargetDate(dateStr: string | null): string {
-  if (!dateStr) return "";
-  const [year, month, day] = dateStr.slice(0, 10).split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(
-    undefined,
-    { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }
-  );
-}
-
 export function ProjectManager({
   initialProjects,
+  initialSearchQuery = "",
   initialError = null,
 }: ProjectManagerProps) {
   const router = useRouter();
+  const assistant = useOptionalAssistant();
   const [projects, setProjects] =
     useState<ProjectWithMilestones[]>(initialProjects);
   const [statusFilter, setStatusFilter] = useState<"all" | ProjectStatus>(
     "all"
   );
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialSearchQuery);
+  if (prevInitialQuery !== initialSearchQuery) {
+    setPrevInitialQuery(initialSearchQuery);
+    setSearchQuery(initialSearchQuery);
+  }
+  const deferredSearch = useDeferredValue(searchQuery);
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
@@ -132,19 +136,39 @@ export function ProjectManager({
   }, [projects]);
 
   const filteredProjects = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return projects.filter((project) => {
+    const q = deferredSearch.trim();
+    const results: ProjectWithMilestones[] = [];
+
+    for (const project of projects) {
       if (statusFilter !== "all" && project.status !== statusFilter) {
-        return false;
+        continue;
       }
-      if (q) {
-        const inTitle = project.title.toLowerCase().includes(q);
-        const inDesc = (project.description ?? "").toLowerCase().includes(q);
-        if (!inTitle && !inDesc) return false;
+      if (!q) {
+        results.push(project);
+        continue;
       }
-      return true;
-    });
-  }, [projects, statusFilter, searchQuery]);
+
+      const projectMatched = matchesSearchQuery(q, [
+        project.title,
+        project.description,
+      ]);
+      const matchingMilestones = project.milestones.filter((m) =>
+        matchesSearchQuery(q, [m.title])
+      );
+
+      if (projectMatched) {
+        results.push(
+          matchingMilestones.length > 0
+            ? { ...project, milestones: matchingMilestones }
+            : project
+        );
+      } else if (matchingMilestones.length > 0) {
+        results.push({ ...project, milestones: matchingMilestones });
+      }
+    }
+
+    return results;
+  }, [projects, statusFilter, deferredSearch]);
 
   async function refreshFromApi() {
     setRefreshing(true);
@@ -174,6 +198,7 @@ export function ProjectManager({
       }
       return [recomputeProject(saved, []), ...prev];
     });
+    void assistant?.refreshWorkspaceContext();
     router.refresh();
   }
 
@@ -191,6 +216,7 @@ export function ProjectManager({
       }
       setProjects((prev) => prev.filter((p) => p.id !== projectId));
       setConfirmDeleteProjectId(null);
+      void assistant?.refreshWorkspaceContext();
       router.refresh();
     } catch {
       setError("Network error while deleting project.");
@@ -367,15 +393,25 @@ export function ProjectManager({
           ))}
         </div>
 
-        <div className="relative w-full md:w-64">
+        <div className="relative w-full md:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search projects..."
+            placeholder="Search projects or milestones..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="rounded-full bg-card pl-9"
+            className="rounded-full bg-card pr-8 pl-9"
             aria-label="Search projects"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              aria-label="Clear project search"
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -387,14 +423,16 @@ export function ProjectManager({
             <p className="text-sm font-medium">
               {projects.length === 0
                 ? "No projects yet"
-                : "No projects match your current filters"}
+                : searchQuery.trim()
+                  ? `No results found for "${searchQuery.trim()}"`
+                  : "No projects match your current filters"}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {projects.length === 0
                 ? "Create your first academic or personal project to start tracking milestones."
                 : "Try clearing your search or switching status filters."}
             </p>
-            {projects.length === 0 && (
+            {projects.length === 0 ? (
               <Button
                 size="sm"
                 className="mt-4"
@@ -405,6 +443,18 @@ export function ProjectManager({
               >
                 <Plus className="size-4" />
                 Add Your First Project
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-4 rounded-full"
+                onClick={() => {
+                  setSearchQuery("");
+                  setStatusFilter("all");
+                }}
+              >
+                Clear search &amp; filters
               </Button>
             )}
           </CardContent>
@@ -452,12 +502,30 @@ export function ProjectManager({
                           <Badge variant={statusMeta.variant}>
                             {statusMeta.label}
                           </Badge>
-                          {project.target_date && (
-                            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                              <Calendar className="size-3" />
-                              Target: {formatTargetDate(project.target_date)}
-                            </span>
-                          )}
+                          {project.target_date && (() => {
+                            const targetOverdue =
+                              project.status !== "completed" &&
+                              isDeadlineOverdue(project.target_date);
+                            return (
+                              <span
+                                className={cn(
+                                  "inline-flex items-center gap-1 text-xs",
+                                  targetOverdue
+                                    ? "font-medium text-destructive"
+                                    : "text-muted-foreground"
+                                )}
+                              >
+                                <Calendar className="size-3" />
+                                <LocalDeadline
+                                  value={project.target_date}
+                                  prefix={
+                                    targetOverdue ? "Overdue (" : "Deadline: "
+                                  }
+                                />
+                                {targetOverdue ? ")" : ""}
+                              </span>
+                            );
+                          })()}
                         </div>
 
                         {project.description && (
@@ -486,13 +554,29 @@ export function ProjectManager({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                      <Link
-                        href={`/assistant?projectId=${project.id}&mode=breakdown`}
-                        className="inline-flex h-6 items-center gap-1 rounded-lg border bg-pastel-sky px-2.5 text-xs font-medium text-pastel-sky-fg transition-opacity hover:opacity-85"
-                      >
-                        <Sparkles className="size-3" />
-                        Ask AI
-                      </Link>
+                      {assistant ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            assistant.openAssistant({
+                              mode: "breakdown",
+                              projectId: project.id,
+                            })
+                          }
+                          className="inline-flex h-6 items-center gap-1 rounded-lg border bg-pastel-sky px-2.5 text-xs font-medium text-pastel-sky-fg transition-opacity hover:opacity-85"
+                        >
+                          <Sparkles className="size-3" />
+                          Ask AI
+                        </button>
+                      ) : (
+                        <Link
+                          href={`/assistant?projectId=${project.id}&mode=breakdown`}
+                          className="inline-flex h-6 items-center gap-1 rounded-lg border bg-pastel-sky px-2.5 text-xs font-medium text-pastel-sky-fg transition-opacity hover:opacity-85"
+                        >
+                          <Sparkles className="size-3" />
+                          Ask AI
+                        </Link>
+                      )}
 
                       <Button
                         size="xs"

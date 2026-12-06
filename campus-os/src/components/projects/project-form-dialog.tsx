@@ -22,6 +22,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { DeadlineFields } from "@/components/shared/deadline-fields";
+import {
+  combineLocalDeadlineToIso,
+  splitDeadlineForInputs,
+} from "@/lib/utils";
 import type { Project, ProjectStatus } from "@/types/database";
 
 const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
@@ -52,9 +57,9 @@ function ProjectFormBody({
   const [status, setStatus] = useState<ProjectStatus>(
     editingProject?.status ?? "planning"
   );
-  const [targetDate, setTargetDate] = useState(
-    editingProject?.target_date ? editingProject.target_date.slice(0, 10) : ""
-  );
+  const initialTarget = splitDeadlineForInputs(editingProject?.target_date);
+  const [targetDate, setTargetDate] = useState(initialTarget.date);
+  const [targetTime, setTargetTime] = useState(initialTarget.time);
   const [linksText, setLinksText] = useState(
     editingProject?.links?.join("\n") ?? ""
   );
@@ -90,7 +95,7 @@ function ProjectFormBody({
           title: trimmedTitle,
           description: description.trim() || null,
           status,
-          target_date: targetDate || null,
+          target_date: combineLocalDeadlineToIso(targetDate, targetTime),
           links: parsedLinks,
         }),
       });
@@ -145,7 +150,7 @@ function ProjectFormBody({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="space-y-4">
         <div className="space-y-1.5">
           <Label>Status</Label>
           <Select
@@ -166,15 +171,14 @@ function ProjectFormBody({
           </Select>
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="project-target-date">Target Date (optional)</Label>
-          <Input
-            id="project-target-date"
-            type="date"
-            value={targetDate}
-            onChange={(e) => setTargetDate(e.target.value)}
-          />
-        </div>
+        <DeadlineFields
+          idPrefix="project-target"
+          label="Target deadline (optional)"
+          date={targetDate}
+          time={targetTime}
+          onDateChange={setTargetDate}
+          onTimeChange={setTargetTime}
+        />
       </div>
 
       <div className="space-y-1.5">

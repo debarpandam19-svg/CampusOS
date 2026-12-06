@@ -1,10 +1,14 @@
-import { Type, type Part } from "@google/genai";
+import { Type, type Content, type Part } from "@google/genai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  buildCreditsExhaustedMessage,
   createGeminiClient,
   GEMINI_MODEL,
   GeminiApiError,
+  getAiCreditStatus,
   normalizeGeminiError,
+  recordAiCreditUse,
+  type AiCreditStatus,
 } from "@/lib/gemini/client";
 import {
   breakdownResponseSchema,
@@ -35,6 +39,7 @@ export interface AiAssistantResult {
   steps?: BreakdownStep[];
   usedContext: boolean;
   sources: AiContextSource[];
+  credits: AiCreditStatus;
 }
 
 const REQUEST_TIMEOUT_MS = 25_000;
@@ -132,7 +137,7 @@ async function buildResolvedContext(
           `status=${task.status}`,
           `priority=${task.priority}`,
           `category=${task.category}`,
-          task.due_date ? `due=${task.due_date.slice(0, 10)}` : null,
+          task.due_date ? `due=${task.due_date}` : null,
           linkedSub
             ? `subject=${linkedSub.name}${linkedSub.code ? ` (${linkedSub.code})` : ""}`
             : null,
@@ -243,7 +248,7 @@ async function buildResolvedContext(
       .slice(0, 10)
       .map(
         (t) =>
-          `- [${t.priority}] ${t.title}${t.due_date ? ` (due ${t.due_date.slice(0, 10)})` : ""}`
+          `- [${t.priority}] ${t.title}${t.due_date ? ` (due ${t.due_date})` : ""}`
       );
 
     const subjectSummaries = allSubjects.slice(0, 8).map((s) => {
@@ -285,27 +290,66 @@ async function buildResolvedContext(
   };
 }
 
+const MENTOR_SYSTEM_INSTRUCTION = `You are Campus Mentor, the built-in academic guide and mentor inside CAMPUS OS.
+Personality & Coaching Style:
+- Warm, calm, encouraging, and respectful — never robotic, preachy, or filled with empty fluff.
+- Direct and clear: state the core answer or recommendation right at the top before unpacking details.
+- Teach like a thoughtful professor or senior mentor: explain the "why", warn about common pitfalls or blind spots honestly, and connect guidance to the student's actual deadlines, topics, projects, or attached files when provided.
+- End with one clear, practical next step the student can do right away.`;
+
 function getModeInstruction(mode: AiRequestInput["mode"]): string {
   switch (mode) {
     case "explain":
-      return "You are CAMPUS OS Assistant, a friendly engineering & academic tutor. Use any provided CAMPUS OS context or attached files to tailor your explanation clearly in plain language with a concrete example and 3 short key takeaways.";
+      return "MODE: Explain Concept. Lead with a plain-English 2-sentence core intuition, walk through a concrete example, call out 1 common mistake students make, and end with 1 quick self-check question.";
     case "summarize":
-      return "You are CAMPUS OS Assistant. Summarise the provided notes, context, or attached files into clean sections: Core Idea, Key Bullet Points, and 3 Self-Check Questions.";
+      return "MODE: Summarize Notes. Distill the provided material into crisp sections: Core Idea, Key Takeaways (bullets), Common Pitfalls / Exam Traps, and 3 Quick Self-Check Questions.";
     case "breakdown":
-      return "You are CAMPUS OS Assistant helping a college student break down an assignment, project, or attached file into concrete, actionable tasks. Return 3 to 8 focused steps ordered logically. Keep each step title concise (under 100 chars).";
+      return "MODE: Break Down Assignment. In `summary`, give a warm, direct 2-sentence mentor note framing the best starting angle and priority. In `steps`, return 3 to 8 concrete, ordered action steps (titles under 100 chars) with practical descriptions and honest priorities.";
     case "study_plan":
-      return "You are CAMPUS OS Assistant, an academic planner. Create a practical, realistic study plan prioritised by deadlines, pending topics, and active project milestones.";
+      return "MODE: Study Plan. Give an encouraging but realistic time-boxed study plan prioritized by exact deadline timestamps, overdue items, pending topics, and active project milestones. Be honest about what must happen first today vs. what can wait.";
   }
 }
 
+function buildConversationContents(
+  history: AiRequestInput["history"],
+  currentUserPrompt: string,
+  inlineParts: Part[]
+): Content[] {
+  const contents: Content[] = [];
+  for (const turn of history) {
+    contents.push({
+      role: turn.role === "assistant" ? "model" : "user",
+      parts: [{ text: turn.text }],
+    });
+  }
+  contents.push({
+    role: "user",
+    parts: [{ text: currentUserPrompt }, ...inlineParts],
+  });
+  return contents;
+}
+
 /**
- * Generates an AI response using Gemini on the server for the signed-in user,
+ * Generates a multi-turn AI mentor response using Gemini on the server for the signed-in user,
  * grounded in targeted workspace records and attached study files.
  */
 export async function runAiAssistant(
   supabase: SupabaseClient,
+  userId: string,
   input: AiRequestInput
 ): Promise<AiAssistantResult> {
+  const creditSnapshot = getAiCreditStatus(userId);
+  if (creditSnapshot.exhausted && creditSnapshot.retryAfterSeconds && creditSnapshot.retryAt) {
+    throw new GeminiApiError(
+      buildCreditsExhaustedMessage(creditSnapshot.retryAfterSeconds),
+      429,
+      {
+        retryAfterSeconds: creditSnapshot.retryAfterSeconds,
+        retryAt: creditSnapshot.retryAt,
+      }
+    );
+  }
+
   const ai = createGeminiClient();
   const ctxInput = normalizeContextInput(input);
 
@@ -333,18 +377,22 @@ export async function runAiAssistant(
     }
   }
 
-  const promptParts = [
-    getModeInstruction(input.mode),
-    contextText ? `\n[CAMPUS OS CONTEXT]\n${contextText}` : "",
+  const currentUserPrompt = [
+    contextText ? `[CAMPUS OS CONTEXT]\n${contextText}` : "",
     textAttachmentBlocks.length > 0
-      ? `\n[ATTACHED FILES]\n${textAttachmentBlocks.join("\n\n")}`
+      ? `[ATTACHED FILES]\n${textAttachmentBlocks.join("\n\n")}`
       : "",
-    `\n[STUDENT REQUEST]\n${input.prompt}`,
+    `[STUDENT MESSAGE]\n${input.prompt}`,
   ]
     .filter(Boolean)
-    .join("\n");
+    .join("\n\n");
 
-  const contents: Part[] = [{ text: promptParts }, ...inlineParts];
+  const systemInstruction = `${MENTOR_SYSTEM_INSTRUCTION}\n\n${getModeInstruction(input.mode)}`;
+  const contents = buildConversationContents(
+    input.history,
+    currentUserPrompt,
+    inlineParts
+  );
   const usedContext = sources.length > 0;
 
   try {
@@ -354,6 +402,7 @@ export async function runAiAssistant(
           model: GEMINI_MODEL,
           contents,
           config: {
+            systemInstruction,
             responseMimeType: "application/json",
             responseSchema: {
               type: Type.OBJECT,
@@ -388,7 +437,7 @@ export async function runAiAssistant(
         parsedJson = JSON.parse(rawText);
       } catch {
         throw new GeminiApiError(
-          "Gemini returned an invalid structured response. Please try again.",
+          "I couldn't format that breakdown cleanly. Please try asking again.",
           502
         );
       }
@@ -396,17 +445,19 @@ export async function runAiAssistant(
       const validated = breakdownResponseSchema.safeParse(parsedJson);
       if (!validated.success) {
         throw new GeminiApiError(
-          "Gemini breakdown response did not match the expected format.",
+          "The assignment breakdown came back incomplete. Please try rephrasing slightly.",
           502
         );
       }
 
+      const credits = recordAiCreditUse(userId);
       return {
         mode: input.mode,
         text: validated.data.summary,
         steps: validated.data.steps,
         usedContext,
         sources,
+        credits,
       };
     }
 
@@ -414,6 +465,9 @@ export async function runAiAssistant(
       ai.models.generateContent({
         model: GEMINI_MODEL,
         contents,
+        config: {
+          systemInstruction,
+        },
       }),
       REQUEST_TIMEOUT_MS
     );
@@ -421,19 +475,21 @@ export async function runAiAssistant(
     const text = response.text?.trim();
     if (!text) {
       throw new GeminiApiError(
-        "Gemini returned an empty response. Please rephrase and try again.",
+        "I didn't get a clear answer back just now. Please rephrase slightly and try again.",
         502
       );
     }
 
+    const credits = recordAiCreditUse(userId);
     return {
       mode: input.mode,
       text,
       usedContext,
       sources,
+      credits,
     };
   } catch (err) {
     console.error("AI Assistant error:", err);
-    throw normalizeGeminiError(err);
+    throw normalizeGeminiError(err, userId);
   }
 }

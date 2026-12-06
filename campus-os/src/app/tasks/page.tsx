@@ -59,7 +59,6 @@ async function TasksLoader({ searchParams }: TasksPageProps) {
 
   return (
     <TaskManager
-      key={initialSearchQuery}
       initialTasks={initialTasks}
       initialSubjects={initialSubjects}
       initialProjects={initialProjects}

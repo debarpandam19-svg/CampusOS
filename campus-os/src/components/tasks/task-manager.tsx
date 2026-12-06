@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,9 +15,13 @@ import {
   Search,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 
-import { cn, getLocalDateIso } from "@/lib/utils";
+import { matchesSearchQuery } from "@/lib/search-match";
+import { cn, isDeadlineOverdue } from "@/lib/utils";
+import { useOptionalAssistant } from "@/components/assistant/assistant-context";
+import { LocalDeadline } from "@/components/shared/local-deadline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -70,22 +74,6 @@ const STATUS_FILTERS: { value: "all" | TaskStatus; label: string }[] = [
   { value: "completed", label: "Completed" },
 ];
 
-function formatDueDate(isoDate: string | null): {
-  text: string;
-  isOverdue: boolean;
-} {
-  if (!isoDate) return { text: "", isOverdue: false };
-  const datePart = isoDate.slice(0, 10);
-  const [year, month, day] = datePart.split("-").map(Number);
-  const display = new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(
-    undefined,
-    { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }
-  );
-
-  const today = getLocalDateIso();
-  return { text: display, isOverdue: datePart < today };
-}
-
 export function TaskManager({
   initialTasks,
   initialSubjects = [],
@@ -94,6 +82,7 @@ export function TaskManager({
   initialError = null,
 }: TaskManagerProps) {
   const router = useRouter();
+  const assistant = useOptionalAssistant();
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [subjects, setSubjects] = useState<TaskSubjectOption[]>(initialSubjects);
   const [projects, setProjects] = useState<TaskProjectOption[]>(initialProjects);
@@ -102,6 +91,12 @@ export function TaskManager({
     "all"
   );
   const [searchQuery, setSearchQuery] = useState(initialSearchQuery);
+  const [prevInitialQuery, setPrevInitialQuery] = useState(initialSearchQuery);
+  if (prevInitialQuery !== initialSearchQuery) {
+    setPrevInitialQuery(initialSearchQuery);
+    setSearchQuery(initialSearchQuery);
+  }
+  const deferredSearch = useDeferredValue(searchQuery);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -130,20 +125,18 @@ export function TaskManager({
   );
 
   const filteredTasks = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearch.trim();
     return tasks.filter((task) => {
       if (statusFilter !== "all" && task.status !== statusFilter) return false;
       if (priorityFilter !== "all" && task.priority !== priorityFilter) {
         return false;
       }
-      if (q) {
-        const inTitle = task.title.toLowerCase().includes(q);
-        const inDesc = (task.description ?? "").toLowerCase().includes(q);
-        if (!inTitle && !inDesc) return false;
+      if (q && !matchesSearchQuery(q, [task.title, task.description])) {
+        return false;
       }
       return true;
     });
-  }, [tasks, statusFilter, priorityFilter, searchQuery]);
+  }, [tasks, statusFilter, priorityFilter, deferredSearch]);
 
   async function refreshFromApi() {
     setRefreshing(true);
@@ -232,6 +225,7 @@ export function TaskManager({
       }
       setTasks((prev) => prev.filter((item) => item.id !== id));
       setConfirmDeleteId(null);
+      void assistant?.refreshWorkspaceContext();
       router.refresh();
     } catch {
       setError("Network error while deleting task.");
@@ -246,6 +240,7 @@ export function TaskManager({
         ? prev.map((item) => (item.id === saved.id ? saved : item))
         : [saved, ...prev]
     );
+    void assistant?.refreshWorkspaceContext();
     router.refresh();
   }
 
@@ -355,15 +350,25 @@ export function TaskManager({
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-56">
+          <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search tasks..."
+              placeholder="Search tasks, subjects, projects..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="rounded-full bg-card pl-9"
+              className="rounded-full bg-card pr-8 pl-9"
               aria-label="Search tasks"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                aria-label="Clear task search"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
           </div>
           <Select
             value={priorityFilter}
@@ -395,17 +400,32 @@ export function TaskManager({
             <p className="text-sm font-medium">
               {tasks.length === 0
                 ? "No tasks yet"
-                : "No tasks match your current filters"}
+                : searchQuery.trim()
+                  ? `No results found for "${searchQuery.trim()}"`
+                  : "No tasks match your current filters"}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {tasks.length === 0
                 ? "Create your first assignment or reminder to start tracking."
-                : "Try clearing your search or switching status filters."}
+                : "Try clearing your search or switching status/priority filters."}
             </p>
-            {tasks.length === 0 && (
+            {tasks.length === 0 ? (
               <Button size="sm" className="mt-4" onClick={openCreateDialog}>
                 <Plus className="size-4" />
                 Add Your First Task
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-4 rounded-full"
+                onClick={() => {
+                  setSearchQuery("");
+                  setStatusFilter("all");
+                  setPriorityFilter("all");
+                }}
+              >
+                Clear search &amp; filters
               </Button>
             )}
           </CardContent>
@@ -416,7 +436,7 @@ export function TaskManager({
             const isCompleted = task.status === "completed";
             const isBusy = busyId === task.id;
             const priorityMeta = PRIORITY_BADGE[task.priority];
-            const due = formatDueDate(task.due_date);
+            const isOverdue = isDeadlineOverdue(task.due_date);
             const linkedSubject = task.subject_id
               ? subjectById.get(task.subject_id)
               : undefined;
@@ -500,19 +520,23 @@ export function TaskManager({
                             </span>
                           </Badge>
                         )}
-                        {due.text && (
+                        {task.due_date && (
                           <span
                             className={cn(
                               "inline-flex items-center gap-1 text-xs",
-                              due.isOverdue && !isCompleted
+                              isOverdue && !isCompleted
                                 ? "font-medium text-destructive"
                                 : "text-muted-foreground"
                             )}
                           >
                             <Calendar className="size-3" />
-                            {due.isOverdue && !isCompleted
-                              ? `Overdue (${due.text})`
-                              : due.text}
+                            <LocalDeadline
+                              value={task.due_date}
+                              prefix={
+                                isOverdue && !isCompleted ? "Overdue (" : ""
+                              }
+                            />
+                            {isOverdue && !isCompleted ? ")" : ""}
                           </span>
                         )}
                       </div>
@@ -520,14 +544,31 @@ export function TaskManager({
                   </div>
 
                   <div className="flex items-center justify-end gap-1.5 shrink-0">
-                    <Link
-                      href={`/assistant?taskId=${task.id}&mode=breakdown`}
-                      aria-label={`Ask AI about "${task.title}"`}
-                      title="Ask AI / Break down this task"
-                      className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-pastel-sky hover:text-pastel-sky-fg"
-                    >
-                      <Sparkles className="size-4" />
-                    </Link>
+                    {assistant ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          assistant.openAssistant({
+                            mode: "breakdown",
+                            taskId: task.id,
+                          })
+                        }
+                        aria-label={`Ask Campus Mentor about "${task.title}"`}
+                        title="Ask Campus Mentor / Break down this task"
+                        className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-pastel-sky hover:text-pastel-sky-fg"
+                      >
+                        <Sparkles className="size-4" />
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/assistant?taskId=${task.id}&mode=breakdown`}
+                        aria-label={`Ask AI about "${task.title}"`}
+                        title="Ask AI / Break down this task"
+                        className="inline-flex size-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-pastel-sky hover:text-pastel-sky-fg"
+                      >
+                        <Sparkles className="size-4" />
+                      </Link>
+                    )}
 
                     <Button
                       variant="ghost"
