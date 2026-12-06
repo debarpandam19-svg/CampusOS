@@ -220,61 +220,6 @@ Run these from the `campus-os/` directory.
   `npm run lint`    Runs the project's lint checks
   `npm run build`   Creates a production build
 
-## Deployment
-
-The web application is deployed on Vercel.
-
-**Live demo:** [Open CAMPUS
-OS](https://campus-os-wheat-three.vercel.app)
-
-When configuring the Vercel project, set the Root Directory to:
-
-``` text
-campus-os
-```
-
-Add the required environment variables in Vercel's project settings.
-Configure the production authentication callback URL in Supabase to
-match the deployed domain and callback route.
-
-After deployment, verify the production build, authentication flow,
-database access, and server-side AI requests. A successful deployment
-does not by itself confirm that every integration is configured
-correctly.
-
-## Security
-
-Security is part of the application architecture, not an afterthought.
-
--   Keep Gemini and other secret API keys on the server.
--   Do not expose Supabase service-role credentials in client-side code.
--   Validate incoming API data on the server.
--   Use Supabase Row Level Security to restrict records to their owners.
--   Treat requests from web and future mobile clients as untrusted until
-    authenticated and authorised.
--   Keep local environment files and secrets out of Git.
-
-## Roadmap
-
-The project is being developed in stages:
-
--   [x] Establish the web application and deploy it.
--   [ ] Complete and verify the core task, learning, and project
-    workflows.
--   [ ] Connect and verify persistent Supabase-backed data.
--   [ ] Complete the server-side Gemini assistant workflows.
--   [ ] Test authentication and user-level data isolation.
--   [ ] Improve error handling, accessibility, and responsive behaviour.
--   [ ] Build the Android client using React Native and Expo.
--   [ ] Integrate Jetpack Compose Material 3 components through Expo UI
-    where supported.
--   [ ] Connect the Android client to the existing backend and database.
-
-The roadmap reflects intended work; unchecked items should not be
-interpreted as completed features.
-
-## Project direction
-
 CAMPUS OS is both a practical product and a learning project. Its
 development focuses on understanding how a modern application works end
 to end: user interfaces, APIs, databases, authentication, AI
