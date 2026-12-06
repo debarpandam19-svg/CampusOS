@@ -19,7 +19,7 @@
 - [x] **Milestone 5:** Project Manager (Projects & Milestones)
 - [x] **Milestone 6:** Live Dashboard
 - [x] **Milestone 7:** Gemini AI Assistant
-- [ ] **Milestone 8:** Auth, Row Level Security (RLS), Polish & Vercel Deployment 
+- [ ] **Milestone 8:** Auth, Row Level Security (RLS), Polish & Vercel Deployment *(Code & local verification complete; ready for Vercel deploy)*
 - [ ] **Android Phase (A1–A6):** React Native + Expo + Jetpack Compose client *(Deferred until web app is stable & deployed)*
 
 ---
@@ -243,44 +243,46 @@ npm run dev
 
 ---
 
-## Milestone 8: Auth, Row Level Security (RLS) & Documentation *(Awaiting Local Test Before Vercel Deploy)*
+## Milestone 8: Auth, Row Level Security (RLS), Polish & Context-Aware AI *(Ready for Vercel Deploy)*
 
 ### What Was Done (Agent)
 1. **Installed `@supabase/ssr`** in `campus-os/package.json` for cookie-based SSR authentication alongside Bearer token support.
-2. **Created RLS Migration (`campus-os/supabase/migrations/002_auth_rls.sql`):**
+2. **Created & Applied RLS Migration (`campus-os/supabase/migrations/002_auth_rls.sql`):**
    - Added `user_id uuid not null default auth.uid()` referencing `auth.users(id) on delete cascade` to `subjects`, `projects`, and `tasks`.
-   - Granted `authenticated` table privileges (`select, insert, update, delete`) on all 5 tables.
-   - Added per-user RLS policies (`user_id = auth.uid()` on `subjects`, `projects`, `tasks`, and parent-ownership `exists(...)` policies on `topics` and `milestones`).
-3. **Updated Supabase Auth Helpers:**
+   - Granted `authenticated` table privileges (`select, insert, update, delete`) on all 5 tables and added per-user RLS policies on all 5 tables.
+3. **Updated Supabase Auth Helpers & Next.js 16 Proxy:**
    - `campus-os/src/lib/supabase/client.ts` — Browser client (`createBrowserSupabaseClient()`).
    - `campus-os/src/lib/supabase/server.ts` — Added `createCookieSupabaseClient()`, `getOptionalAuthenticatedUser()`, and `requireAuthenticatedUser(request)` supporting **both** browser SSR cookies (Web) and `Authorization: Bearer <token>` headers (future Android client).
+   - `campus-os/src/proxy.ts` — Next.js 16 Proxy refreshing Supabase session cookies before Server Components render and enforcing instant server-level `/login` redirects (skipping `/api/*`, static assets, and `/auth/callback`).
    - `campus-os/src/lib/api-response.ts` — Maps `UnauthorizedError` to HTTP `401` and rethrows `NEXT_PRERENDER_INTERRUPTED` cleanly.
-4. **Enforced Auth + RLS Across All Services & Routes:**
+4. **Enforced Auth + RLS & Hardened Task Relations:**
    - Updated `tasks.service.ts`, `learning.service.ts`, `projects.service.ts`, `dashboard.service.ts`, and `ai.service.ts` to take the user-scoped `supabase` client so PostgreSQL RLS isolates every query by user.
-   - Protected all `/api/*` routes (`/api/tasks`, `/api/subjects`, `/api/topics`, `/api/projects`, `/api/milestones`, `/api/dashboard`, `/api/ai`) with `requireAuthenticatedUser(request)`.
-   - Protected all app pages (`/`, `/tasks`, `/learning`, `/projects`, `/assistant`) to redirect unauthenticated visitors to `/login`.
-5. **Built Login, OAuth Callback & Sign Out:**
-   - `campus-os/src/components/auth/login-form.tsx` & `campus-os/src/app/login/page.tsx` — Email/Password Sign In & Sign Up + **Continue with Google** OAuth.
+   - Mapped PostgreSQL `23503`/`42501` foreign-key/RLS errors in `tasks.service.ts` to `404 RelatedRecordNotFoundError` and deduplicated `validators/tasks.ts` with `common.ts`.
+   - Added optional **Subject** and **Project** dropdowns in `task-form-dialog.tsx` and linked badges in `task-manager.tsx`.
+5. **Built Login, OAuth Callback & Pastel SaaS Light-Mode Redesign:**
+   - `campus-os/src/components/auth/login-form.tsx` & `campus-os/src/app/login/page.tsx` — Email/Password + **Continue with Google** OAuth (tested locally).
    - `campus-os/src/app/auth/callback/route.ts` — Exchanges OAuth/email confirmation `?code=` for a session cookie with open-redirect protection.
-   - `campus-os/src/components/layout/app-shell.tsx` — Hides sidebar on `/login`, displays signed-in email, and adds **Sign Out**.
-6. **Updated `campus-os/README.md`:** Documented stack, architecture, local setup, migrations, auth setup, and Vercel deployment steps.
+   - `campus-os/src/app/globals.css`, `app-shell.tsx`, `dashboard-view.tsx`, `task-manager.tsx`, `learning-tracker.tsx`, `project-manager.tsx` — Pastel SaaS light-mode palette (`darkreader-lock` in `layout.tsx`), AI Copilot sidebar spotlight, 12-column Dashboard (pastel KPI cards, Mon–Sun Weekly Schedule grid, Upcoming Focus feed, SVG Task Breakdown donut), and header `?q=` search wiring.
+   - `campus-os/src/lib/utils.ts` — Added `getLocalDateIso()` so overdue/due-soon and calendar dates align with the local calendar day.
+6. **Upgraded Context-Aware AI Assistant:**
+   - `campus-os/src/lib/validators/ai.ts`, `src/services/ai.service.ts`, `src/app/assistant/page.tsx`, `src/components/assistant/assistant-panel.tsx`, `formatted-response.tsx` — Added `@` mention autocomplete, searchable context picker, drag-and-drop file attachments (text + PDF/image `inlineData` up to 3 files / 3 MB), grounded `sources` badges, auto-linked Subject/Project task saving with partial-save error reporting, and **Ask AI** deep-links from Tasks, Subjects, and Projects.
+7. **Updated Documentation (`README.md` & `campus-os/README.md`):** Documented full features, architecture, API routes, setup, and Vercel deployment steps.
 
 ### Key Concepts Learned
-- **Authentication vs. Authorization (RLS):** Authentication proves *who* the user is (JWT cookie or Bearer token); PostgreSQL Row Level Security enforces *what rows* that user is allowed to read or modify.
-- **Dual Auth for Web + Android:** Accepting both SSR cookies and `Authorization: Bearer <token>` in `requireAuthenticatedUser()` lets the future Expo Android app reuse the exact same `/api/*` backend without changes.
+- **Next.js 16 Proxy (`src/proxy.ts`):** Replaces `middleware.ts` in Next.js 16 so Supabase JWT cookies refresh cleanly before read-only Server Components run, avoiding mid-session logouts and sidebar flashes on unauthenticated redirects.
+- **Server-Resolved AI Context (`taskIds` / `subjectIds` / `projectIds`):** Sending only UUIDs to `POST /api/ai` lets the server fetch fresh, RLS-protected records rather than trusting client-supplied data.
+- **Browser Extension Interference (`darkreader-lock`):** Browser color-inverting extensions like Dark Reader can invert light-mode CSS and inject SVG attributes before React hydration, triggering hydration warnings unless opted out or disabled for localhost.
 
 ### Verification Run
-- `npm run lint` and `npm run build` passed cleanly with zero errors.
-- Live unauthenticated checks against `next start` passed: `/api/health` (`200`), all protected `/api/*` routes (`401`), all protected pages redirecting to `/login`, and `GET /login` (`200`).
+- `npm run lint` (0 errors, 0 warnings) and `npm run build` passed cleanly.
+- Static bundle scan confirmed `0` secret leaks in `.next/static/`.
+- Live unauthenticated checks against `next start` passed: `/api/health` (`200`), protected `/api/*` routes (`401`), protected pages (`307` → `/login`), `GET /login` (`200`), and `<meta name="darkreader-lock" content="true"/>` present.
+- Google OAuth sign-in, session persistence, and Sign Out verified locally by user.
 
-### Your Steps Before Vercel Deployment
-1. **Run `002_auth_rls.sql` in Supabase SQL Editor** (paste `campus-os/supabase/migrations/002_auth_rls.sql` and click **Run**).
-2. **Configure Auth in Supabase Dashboard:**
-   - Under **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to **Redirect URLs**.
-   - Under **Authentication → Providers → Google**, enable Google OAuth and paste your Google Cloud Client ID & Secret (if testing Google login locally).
-3. **Test the Complete App Locally (`cd campus-os && npm run dev`):**
-   - Test Sign Up / Sign In (Email + Google), create tasks/subjects/topics/projects/milestones, check `/` Dashboard, test AI Assistant + Save as Tasks, and test Sign Out / second account isolation.
-4. Tell me when local testing looks good and you're ready to deploy to **Vercel**!
+### Remaining Step: Deploy to Vercel
+1. Import the GitHub repository in **Vercel** with **Root Directory** set to `campus-os`.
+2. Add all 4 environment variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`) in Vercel Project Settings.
+3. Deploy, then add `https://<your-app>.vercel.app` as **Site URL** and `https://<your-app>.vercel.app/auth/callback` in **Supabase → Authentication → URL Configuration → Redirect URLs**.
 
 ### Debugging Lesson: Unresponsive UI on LAN IP (`403` on Dev JS Chunks)
 - **Symptom:** All buttons and forms rendered visually but did nothing when clicked at `http://192.168.1.118:3000`.

@@ -233,7 +233,7 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
         </div>
       )}
 
-      {/* Academic Pulse Header */}
+      {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-xl font-bold tracking-tight">Your Progress</h2>
@@ -367,8 +367,8 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
                       <div
                         key={day.iso}
                         className={`flex items-center justify-between border-r border-border/60 px-2.5 py-2.5 last:border-r-0 ${day.isToday
-                            ? "bg-pastel-sky font-bold text-pastel-sky-fg"
-                            : "font-medium text-muted-foreground"
+                          ? "bg-pastel-sky font-bold text-pastel-sky-fg"
+                          : "font-medium text-muted-foreground"
                           }`}
                       >
                         <span>{day.label}</span>

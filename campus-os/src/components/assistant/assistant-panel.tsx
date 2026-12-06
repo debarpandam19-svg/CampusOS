@@ -586,7 +586,7 @@ export function AssistantPanel({
         <h2 className="text-2xl font-bold tracking-tight">AI Assistant</h2>
         <p className="text-sm text-muted-foreground">
           Attach files or <code className="rounded bg-muted px-1">@mention</code>{" "}
-          any task, subject, or project so Gemini knows your exact context.
+          any task, subject, or project so the AI knows your exact context.
         </p>
       </div>
 
