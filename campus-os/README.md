@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CAMPUS OS
 
-## Getting Started
+A personal command-centre web application for managing college life, academic tasks, learning progress, personal projects, and AI-assisted study planning.
 
-First, run the development server:
+## Tech Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Framework:** Next.js 16 (App Router, TypeScript)
+- **UI:** React 19, Tailwind CSS v4, shadcn/ui, Lucide Icons
+- **Database & Auth:** Supabase (PostgreSQL, Row Level Security, Email/Password + Google OAuth)
+- **Validation:** Zod
+- **AI:** Google Gemini API (`@google/genai`, server-side only)
+- **Deployment:** Vercel
+
+## Core Modules
+
+- **Dashboard (`/`):** Live KPI overview, upcoming deadlines, subject progress, and active projects.
+- **Task Manager (`/tasks`):** Full-stack CRUD for assignments, reminders, and priorities.
+- **Learning Tracker (`/learning`):** Organise subjects into topics with notes and progress bars.
+- **Project Manager (`/projects`):** Track projects, target dates, resource links, and ordered milestones.
+- **AI Assistant (`/assistant`):** Explain concepts, summarise notes, break assignments into tasks, and plan study time using your CAMPUS OS data.
+
+## Architecture
+
+```text
+Browser / Mobile Client
+  │  (Cookies on Web | Authorization: Bearer <token> on Android)
+  ▼
+Next.js Route Handlers (src/app/api/*)
+  ├─ 1. Verify Auth (src/lib/supabase/server.ts)
+  ├─ 2. Validate Input (src/lib/validators/*.ts)
+  └─ 3. Execute Business Logic (src/services/*.service.ts)
+        ├─► Supabase PostgreSQL (RLS enforced per user)
+        └─► Google Gemini API (src/lib/gemini/client.ts)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local Setup
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. **Install dependencies:**
+   ```bash
+   cd campus-os
+   npm install
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env.local` and fill in your credentials:
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL="https://<your-project-ref>.supabase.co"
+   NEXT_PUBLIC_SUPABASE_ANON_KEY="sb_publishable_..."
+   SUPABASE_SERVICE_ROLE_KEY="sb_secret_..."
+   GEMINI_API_KEY="your_google_ai_studio_key"
+   ```
 
-## Learn More
+3. **Run database migrations in Supabase SQL Editor:**
+   Run in order:
+   1. `supabase/migrations/001_initial_schema.sql`
+   2. `supabase/migrations/002_auth_rls.sql`
 
-To learn more about Next.js, take a look at the following resources:
+4. **Enable Auth Providers in Supabase:**
+   - **Email:** Enabled by default under **Authentication → Providers → Email**.
+   - **Google OAuth:** Enable **Google** under **Authentication → Providers** and add `http://localhost:3000/auth/callback` (and your Vercel URL `https://<your-app>.vercel.app/auth/callback`) to **Authentication → URL Configuration → Redirect URLs**.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+5. **Start the development server:**
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Verification Commands
 
-## Deploy on Vercel
+```bash
+npm run lint
+npm run build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Vercel Deployment (When Ready)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Push the repository to GitHub.
+2. Import the repository in Vercel and set **Root Directory** to `campus-os`.
+3. Add all 4 environment variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`) in Vercel **Project Settings → Environment Variables**.
+4. Add your production callback URL (`https://<your-app>.vercel.app/auth/callback`) in Supabase **Authentication → URL Configuration**.

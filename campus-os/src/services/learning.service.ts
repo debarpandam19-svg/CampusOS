@@ -1,4 +1,4 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   CreateSubjectInput,
   CreateTopicInput,
@@ -40,11 +40,11 @@ export function buildSubjectWithTopics(
 }
 
 /**
- * Fetches all subjects with their nested topics and computed progress metrics.
+ * Fetches all subjects for the signed-in user with their nested topics.
  */
-export async function listSubjectsWithTopics(): Promise<SubjectWithTopics[]> {
-  const supabase = createServerSupabaseClient();
-
+export async function listSubjectsWithTopics(
+  supabase: SupabaseClient
+): Promise<SubjectWithTopics[]> {
   const [subjectsRes, topicsRes] = await Promise.all([
     supabase
       .from("subjects")
@@ -76,10 +76,9 @@ export async function listSubjectsWithTopics(): Promise<SubjectWithTopics[]> {
 }
 
 export async function createSubject(
+  supabase: SupabaseClient,
   input: CreateSubjectInput
 ): Promise<Subject> {
-  const supabase = createServerSupabaseClient();
-
   const { data, error } = await supabase
     .from("subjects")
     .insert({
@@ -98,11 +97,10 @@ export async function createSubject(
 }
 
 export async function updateSubject(
+  supabase: SupabaseClient,
   id: string,
   input: UpdateSubjectInput
 ): Promise<Subject | null> {
-  const supabase = createServerSupabaseClient();
-
   const { data, error } = await supabase
     .from("subjects")
     .update(input)
@@ -117,9 +115,10 @@ export async function updateSubject(
   return (data as Subject | null) ?? null;
 }
 
-export async function deleteSubject(id: string): Promise<boolean> {
-  const supabase = createServerSupabaseClient();
-
+export async function deleteSubject(
+  supabase: SupabaseClient,
+  id: string
+): Promise<boolean> {
   const { data, error } = await supabase
     .from("subjects")
     .delete()
@@ -134,9 +133,10 @@ export async function deleteSubject(id: string): Promise<boolean> {
   return Boolean(data);
 }
 
-export async function listTopics(subjectId?: string): Promise<Topic[]> {
-  const supabase = createServerSupabaseClient();
-
+export async function listTopics(
+  supabase: SupabaseClient,
+  subjectId?: string
+): Promise<Topic[]> {
   let query = supabase
     .from("topics")
     .select("*")
@@ -155,9 +155,10 @@ export async function listTopics(subjectId?: string): Promise<Topic[]> {
   return (data ?? []) as Topic[];
 }
 
-export async function createTopic(input: CreateTopicInput): Promise<Topic> {
-  const supabase = createServerSupabaseClient();
-
+export async function createTopic(
+  supabase: SupabaseClient,
+  input: CreateTopicInput
+): Promise<Topic> {
   const { data, error } = await supabase
     .from("topics")
     .insert({
@@ -170,7 +171,7 @@ export async function createTopic(input: CreateTopicInput): Promise<Topic> {
     .single();
 
   if (error) {
-    if (error.code === "23503") {
+    if (error.code === "23503" || error.code === "42501") {
       throw new RelatedRecordNotFoundError("Subject not found");
     }
     throw new Error(`Failed to create topic: ${error.message}`);
@@ -180,11 +181,10 @@ export async function createTopic(input: CreateTopicInput): Promise<Topic> {
 }
 
 export async function updateTopic(
+  supabase: SupabaseClient,
   id: string,
   input: UpdateTopicInput
 ): Promise<Topic | null> {
-  const supabase = createServerSupabaseClient();
-
   const { data, error } = await supabase
     .from("topics")
     .update(input)
@@ -199,9 +199,10 @@ export async function updateTopic(
   return (data as Topic | null) ?? null;
 }
 
-export async function deleteTopic(id: string): Promise<boolean> {
-  const supabase = createServerSupabaseClient();
-
+export async function deleteTopic(
+  supabase: SupabaseClient,
+  id: string
+): Promise<boolean> {
   const { data, error } = await supabase
     .from("topics")
     .delete()

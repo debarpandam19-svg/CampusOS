@@ -1,8 +1,10 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
+import { getOptionalAuthenticatedUser } from "@/lib/supabase/server";
 import {
   getDashboardOverview,
   type DashboardOverview,
@@ -36,6 +38,10 @@ const EMPTY_OVERVIEW: DashboardOverview = {
 
 async function DashboardLoader() {
   await connection();
+  const auth = await getOptionalAuthenticatedUser();
+  if (!auth) {
+    redirect("/login");
+  }
 
   let overview: DashboardOverview = {
     ...EMPTY_OVERVIEW,
@@ -44,7 +50,7 @@ async function DashboardLoader() {
   let error: string | null = null;
 
   try {
-    overview = await getDashboardOverview();
+    overview = await getDashboardOverview(auth.supabase);
   } catch (err) {
     error =
       err instanceof Error

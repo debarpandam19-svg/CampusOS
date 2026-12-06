@@ -1,4 +1,4 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   CreateTaskInput,
   ListTasksFilters,
@@ -10,10 +10,9 @@ import type { Task } from "@/types/database";
  * Lists tasks ordered by nearest due date first (nulls last), then newest created.
  */
 export async function listTasks(
+  supabase: SupabaseClient,
   filters: ListTasksFilters = {}
 ): Promise<Task[]> {
-  const supabase = createServerSupabaseClient();
-
   let query = supabase
     .from("tasks")
     .select("*")
@@ -42,9 +41,10 @@ export async function listTasks(
 /**
  * Fetches a single task by UUID, returning null if it does not exist.
  */
-export async function getTaskById(id: string): Promise<Task | null> {
-  const supabase = createServerSupabaseClient();
-
+export async function getTaskById(
+  supabase: SupabaseClient,
+  id: string
+): Promise<Task | null> {
   const { data, error } = await supabase
     .from("tasks")
     .select("*")
@@ -59,11 +59,12 @@ export async function getTaskById(id: string): Promise<Task | null> {
 }
 
 /**
- * Inserts a new validated task into Supabase PostgreSQL.
+ * Inserts a new validated task into Supabase PostgreSQL (user_id defaults to auth.uid()).
  */
-export async function createTask(input: CreateTaskInput): Promise<Task> {
-  const supabase = createServerSupabaseClient();
-
+export async function createTask(
+  supabase: SupabaseClient,
+  input: CreateTaskInput
+): Promise<Task> {
   const payload = {
     title: input.title,
     description: input.description ?? null,
@@ -92,11 +93,10 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
  * Updates an existing task by UUID, returning null if no matching task exists.
  */
 export async function updateTask(
+  supabase: SupabaseClient,
   id: string,
   input: UpdateTaskInput
 ): Promise<Task | null> {
-  const supabase = createServerSupabaseClient();
-
   const { data, error } = await supabase
     .from("tasks")
     .update(input)
@@ -114,9 +114,10 @@ export async function updateTask(
 /**
  * Deletes a task by UUID, returning false if no matching task existed.
  */
-export async function deleteTask(id: string): Promise<boolean> {
-  const supabase = createServerSupabaseClient();
-
+export async function deleteTask(
+  supabase: SupabaseClient,
+  id: string
+): Promise<boolean> {
   const { data, error } = await supabase
     .from("tasks")
     .delete()

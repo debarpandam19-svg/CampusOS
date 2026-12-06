@@ -1,4 +1,4 @@
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   CreateMilestoneInput,
   CreateProjectInput,
@@ -42,13 +42,12 @@ export function buildProjectWithMilestones(
 }
 
 /**
- * Fetches projects (optionally filtered by status) along with ordered milestones.
+ * Fetches projects for the signed-in user along with ordered milestones.
  */
 export async function listProjectsWithMilestones(
+  supabase: SupabaseClient,
   statusFilter?: ProjectStatus
 ): Promise<ProjectWithMilestones[]> {
-  const supabase = createServerSupabaseClient();
-
   let projectQuery = supabase
     .from("projects")
     .select("*")
@@ -92,10 +91,9 @@ export async function listProjectsWithMilestones(
 }
 
 export async function createProject(
+  supabase: SupabaseClient,
   input: CreateProjectInput
 ): Promise<Project> {
-  const supabase = createServerSupabaseClient();
-
   const { data, error } = await supabase
     .from("projects")
     .insert({
@@ -116,11 +114,10 @@ export async function createProject(
 }
 
 export async function updateProject(
+  supabase: SupabaseClient,
   id: string,
   input: UpdateProjectInput
 ): Promise<Project | null> {
-  const supabase = createServerSupabaseClient();
-
   const { data, error } = await supabase
     .from("projects")
     .update(input)
@@ -135,9 +132,10 @@ export async function updateProject(
   return (data as Project | null) ?? null;
 }
 
-export async function deleteProject(id: string): Promise<boolean> {
-  const supabase = createServerSupabaseClient();
-
+export async function deleteProject(
+  supabase: SupabaseClient,
+  id: string
+): Promise<boolean> {
   const { data, error } = await supabase
     .from("projects")
     .delete()
@@ -152,9 +150,10 @@ export async function deleteProject(id: string): Promise<boolean> {
   return Boolean(data);
 }
 
-export async function listMilestones(projectId?: string): Promise<Milestone[]> {
-  const supabase = createServerSupabaseClient();
-
+export async function listMilestones(
+  supabase: SupabaseClient,
+  projectId?: string
+): Promise<Milestone[]> {
   let query = supabase
     .from("milestones")
     .select("*")
@@ -175,10 +174,9 @@ export async function listMilestones(projectId?: string): Promise<Milestone[]> {
 }
 
 export async function createMilestone(
+  supabase: SupabaseClient,
   input: CreateMilestoneInput
 ): Promise<Milestone> {
-  const supabase = createServerSupabaseClient();
-
   const { data, error } = await supabase
     .from("milestones")
     .insert({
@@ -191,7 +189,7 @@ export async function createMilestone(
     .single();
 
   if (error) {
-    if (error.code === "23503") {
+    if (error.code === "23503" || error.code === "42501") {
       throw new ProjectNotFoundError();
     }
     throw new Error(`Failed to create milestone: ${error.message}`);
@@ -201,11 +199,10 @@ export async function createMilestone(
 }
 
 export async function updateMilestone(
+  supabase: SupabaseClient,
   id: string,
   input: UpdateMilestoneInput
 ): Promise<Milestone | null> {
-  const supabase = createServerSupabaseClient();
-
   const { data, error } = await supabase
     .from("milestones")
     .update(input)
@@ -220,9 +217,10 @@ export async function updateMilestone(
   return (data as Milestone | null) ?? null;
 }
 
-export async function deleteMilestone(id: string): Promise<boolean> {
-  const supabase = createServerSupabaseClient();
-
+export async function deleteMilestone(
+  supabase: SupabaseClient,
+  id: string
+): Promise<boolean> {
   const { data, error } = await supabase
     .from("milestones")
     .delete()

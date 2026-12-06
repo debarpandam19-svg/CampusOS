@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   listSubjectsWithTopics,
   type SubjectWithTopics,
@@ -60,13 +61,15 @@ const PRIORITY_WEIGHT: Record<Task["priority"], number> = {
 };
 
 /**
- * Aggregates live metrics and top items across tasks, learning, and projects.
+ * Aggregates live metrics and top items for the signed-in user.
  */
-export async function getDashboardOverview(): Promise<DashboardOverview> {
+export async function getDashboardOverview(
+  supabase: SupabaseClient
+): Promise<DashboardOverview> {
   const [allTasks, allSubjects, allProjects] = await Promise.all([
-    listTasks(),
-    listSubjectsWithTopics(),
-    listProjectsWithMilestones(),
+    listTasks(supabase),
+    listSubjectsWithTopics(supabase),
+    listProjectsWithMilestones(supabase),
   ]);
 
   const today = new Date().toISOString().slice(0, 10);

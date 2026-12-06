@@ -4,6 +4,7 @@ import {
   serverErrorResponse,
   validationErrorResponse,
 } from "@/lib/api-response";
+import { requireAuthenticatedUser } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/validators/common";
 import { updateTopicSchema } from "@/lib/validators/learning";
 import { deleteTopic, updateTopic } from "@/services/learning.service";
@@ -13,22 +14,24 @@ type RouteContext = {
 };
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const { id } = await context.params;
-  const parsedId = uuidSchema.safeParse(id);
-  if (!parsedId.success) {
-    return validationErrorResponse(parsedId.error);
-  }
-
-  const body = await parseJsonBody(request);
-  if (!body.ok) return body.response;
-
-  const parsedBody = updateTopicSchema.safeParse(body.data);
-  if (!parsedBody.success) {
-    return validationErrorResponse(parsedBody.error);
-  }
-
   try {
-    const topic = await updateTopic(parsedId.data, parsedBody.data);
+    const { supabase } = await requireAuthenticatedUser(request);
+
+    const { id } = await context.params;
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) {
+      return validationErrorResponse(parsedId.error);
+    }
+
+    const body = await parseJsonBody(request);
+    if (!body.ok) return body.response;
+
+    const parsedBody = updateTopicSchema.safeParse(body.data);
+    if (!parsedBody.success) {
+      return validationErrorResponse(parsedBody.error);
+    }
+
+    const topic = await updateTopic(supabase, parsedId.data, parsedBody.data);
     if (!topic) {
       return NextResponse.json({ error: "Topic not found" }, { status: 404 });
     }
@@ -38,15 +41,17 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
 }
 
-export async function DELETE(_request: Request, context: RouteContext) {
-  const { id } = await context.params;
-  const parsedId = uuidSchema.safeParse(id);
-  if (!parsedId.success) {
-    return validationErrorResponse(parsedId.error);
-  }
-
+export async function DELETE(request: Request, context: RouteContext) {
   try {
-    const deleted = await deleteTopic(parsedId.data);
+    const { supabase } = await requireAuthenticatedUser(request);
+
+    const { id } = await context.params;
+    const parsedId = uuidSchema.safeParse(id);
+    if (!parsedId.success) {
+      return validationErrorResponse(parsedId.error);
+    }
+
+    const deleted = await deleteTopic(supabase, parsedId.data);
     if (!deleted) {
       return NextResponse.json({ error: "Topic not found" }, { status: 404 });
     }

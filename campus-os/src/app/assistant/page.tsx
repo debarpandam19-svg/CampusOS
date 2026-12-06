@@ -1,32 +1,33 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+
+import { Card, CardContent } from "@/components/ui/card";
+import { AssistantPanel } from "@/components/assistant/assistant-panel";
+import { getOptionalAuthenticatedUser } from "@/lib/supabase/server";
+
+async function AssistantGate() {
+  await connection();
+  const auth = await getOptionalAuthenticatedUser();
+  if (!auth) {
+    redirect("/login");
+  }
+
+  return <AssistantPanel />;
+}
 
 export default function AssistantPage() {
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle>AI Assistant</CardTitle>
-          <Badge variant="outline">Milestone 7</Badge>
-        </div>
-        <CardDescription>
-          Explain concepts, summarise notes, and break down assignments with
-          Gemini.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">
-        This page will send prompts to our server-side{" "}
-        <code className="rounded bg-muted px-1 py-0.5 text-foreground">
-          /api/ai
-        </code>{" "}
-        endpoint in Milestone 7.
-      </CardContent>
-    </Card>
+    <Suspense
+      fallback={
+        <Card>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            Loading AI assistant...
+          </CardContent>
+        </Card>
+      }
+    >
+      <AssistantGate />
+    </Suspense>
   );
 }

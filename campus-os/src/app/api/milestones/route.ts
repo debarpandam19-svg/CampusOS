@@ -4,6 +4,7 @@ import {
   serverErrorResponse,
   validationErrorResponse,
 } from "@/lib/api-response";
+import { requireAuthenticatedUser } from "@/lib/supabase/server";
 import { uuidSchema } from "@/lib/validators/common";
 import { createMilestoneSchema } from "@/lib/validators/projects";
 import {
@@ -13,20 +14,22 @@ import {
 } from "@/services/projects.service";
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const projectIdParam = searchParams.get("project_id");
-
-  let projectId: string | undefined;
-  if (projectIdParam !== null) {
-    const parsedId = uuidSchema.safeParse(projectIdParam);
-    if (!parsedId.success) {
-      return validationErrorResponse(parsedId.error);
-    }
-    projectId = parsedId.data;
-  }
-
   try {
-    const milestones = await listMilestones(projectId);
+    const { supabase } = await requireAuthenticatedUser(request);
+
+    const { searchParams } = new URL(request.url);
+    const projectIdParam = searchParams.get("project_id");
+
+    let projectId: string | undefined;
+    if (projectIdParam !== null) {
+      const parsedId = uuidSchema.safeParse(projectIdParam);
+      if (!parsedId.success) {
+        return validationErrorResponse(parsedId.error);
+      }
+      projectId = parsedId.data;
+    }
+
+    const milestones = await listMilestones(supabase, projectId);
     return NextResponse.json({ milestones });
   } catch (err) {
     return serverErrorResponse(err, "Failed to load milestones");
@@ -34,16 +37,18 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await parseJsonBody(request);
-  if (!body.ok) return body.response;
-
-  const parsed = createMilestoneSchema.safeParse(body.data);
-  if (!parsed.success) {
-    return validationErrorResponse(parsed.error);
-  }
-
   try {
-    const milestone = await createMilestone(parsed.data);
+    const { supabase } = await requireAuthenticatedUser(request);
+
+    const body = await parseJsonBody(request);
+    if (!body.ok) return body.response;
+
+    const parsed = createMilestoneSchema.safeParse(body.data);
+    if (!parsed.success) {
+      return validationErrorResponse(parsed.error);
+    }
+
+    const milestone = await createMilestone(supabase, parsed.data);
     return NextResponse.json({ milestone }, { status: 201 });
   } catch (err) {
     if (err instanceof ProjectNotFoundError) {

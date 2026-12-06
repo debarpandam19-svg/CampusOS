@@ -18,12 +18,8 @@
 - [x] **Milestone 4:** Learning Tracker (Subjects & Topics)
 - [x] **Milestone 5:** Project Manager (Projects & Milestones)
 - [x] **Milestone 6:** Live Dashboard
-- [ ] **Milestone 7:** Gemini AI Assistant *(Next)*
-- [ ] **Milestone 4:** Learning Tracker (Subjects & Topics)
-- [ ] **Milestone 5:** Project Manager (Projects & Milestones)
-- [ ] **Milestone 6:** Live Dashboard
-- [ ] **Milestone 7:** Gemini AI Assistant
-- [ ] **Milestone 8:** Auth, Row Level Security (RLS), Polish & Vercel Deployment
+- [x] **Milestone 7:** Gemini AI Assistant
+- [ ] **Milestone 8:** Auth, Row Level Security (RLS), Polish & Vercel Deployment 
 - [ ] **Android Phase (A1–A6):** React Native + Expo + Jetpack Compose client *(Deferred until web app is stable & deployed)*
 
 ---
@@ -212,3 +208,81 @@ npm run dev
 1. Start the dev server: `cd campus-os && npm run dev`.
 2. Open `http://localhost:3000/`.
 3. Add a task in `/tasks`, a subject/topic in `/learning`, or a project/milestone in `/projects`, then navigate back to `/` and verify all counts and progress bars update live.
+
+---
+
+## Milestone 7: Gemini AI Assistant ✅
+
+### What Was Done
+1. **Installed `@google/genai` (`^3.7.0`)** in `campus-os/package.json` and verified `GEMINI_API_KEY` is configured in `campus-os/.env.local`.
+2. **Created Server-Only Gemini Client (`campus-os/src/lib/gemini/client.ts`):**
+   - Uses `gemini-3.5-flash-lite` (confirmed active for free-tier keys; `gemini-2.5-flash` returned `404` for new users).
+   - Enforces server-only execution (`typeof window !== "undefined"` check) and maps upstream quota (`429`), timeout (`504`), and invalid key (`500`) errors cleanly via `normalizeGeminiError()`.
+3. **Created AI Validation & Service (`campus-os/src/lib/validators/ai.ts`, `campus-os/src/services/ai.service.ts`):**
+   - Supports 4 modes: `explain`, `summarize`, `breakdown` (structured JSON via `responseMimeType: "application/json"` + `responseSchema`, validated with `breakdownResponseSchema`), and `study_plan` (optionally injects live open tasks and subjects from Supabase as planning context).
+   - Wraps upstream calls in a 25-second timeout (`withTimeout`).
+4. **Created AI Endpoint (`campus-os/src/app/api/ai/route.ts`):**
+   - `POST /api/ai` validates requests with Zod, runs `runAiAssistant()`, and returns standardized JSON responses or explicit HTTP error codes.
+5. **Built Assistant UI (`campus-os/src/components/assistant/assistant-panel.tsx`, `campus-os/src/app/assistant/page.tsx`):**
+   - Interactive mode selector, prompt input, optional context toggle for `study_plan`, formatted response panel, and **"Save Selected as Tasks"** button (calls `POST /api/tasks` to insert breakdown steps directly into Supabase).
+
+### Key Concepts Learned
+- **Server-Side AI Proxy:** Browser clients never call Google AI directly and never see `GEMINI_API_KEY`; all prompts go through `POST /api/ai` on the Node.js server.
+- **Structured Output + Runtime Validation:** Gemini's `responseSchema` guides JSON shape, and Zod validates/normalizes it (e.g., normalizing `priority` casing) before sending it to the UI.
+- **Model Availability Check:** Testing directly against the API caught that `gemini-2.5-flash` was deprecated for new keys (`404`) and confirmed `gemini-3.5-flash-lite` works.
+
+### Verification Run
+- `npm run lint` and `npm run build` passed with zero errors.
+- Static bundle scan confirmed `0` secret leaks (`GEMINI_API_KEY` and `SUPABASE_SERVICE_ROLE_KEY` absent from `.next/static/`).
+- Live endpoint tests passed: invalid prompt (`400`), `explain` (`200`), `breakdown` (`200`, 7 structured steps), `study_plan` with `includeContext: true` (`200`, `usedContext: true`), and `GET /assistant` (`200`).
+
+### How to Test Manually
+1. Start the dev server: `cd campus-os && npm run dev`.
+2. Open `http://localhost:3000/assistant`.
+3. Try **Break Down Assignment** with an assignment prompt, check the generated steps, click **Save Selected as Tasks**, and verify they appear in `/tasks` (watch `POST /api/ai` and `POST /api/tasks` in **DevTools → Network**).
+
+---
+
+## Milestone 8: Auth, Row Level Security (RLS) & Documentation *(Awaiting Local Test Before Vercel Deploy)*
+
+### What Was Done (Agent)
+1. **Installed `@supabase/ssr`** in `campus-os/package.json` for cookie-based SSR authentication alongside Bearer token support.
+2. **Created RLS Migration (`campus-os/supabase/migrations/002_auth_rls.sql`):**
+   - Added `user_id uuid not null default auth.uid()` referencing `auth.users(id) on delete cascade` to `subjects`, `projects`, and `tasks`.
+   - Granted `authenticated` table privileges (`select, insert, update, delete`) on all 5 tables.
+   - Added per-user RLS policies (`user_id = auth.uid()` on `subjects`, `projects`, `tasks`, and parent-ownership `exists(...)` policies on `topics` and `milestones`).
+3. **Updated Supabase Auth Helpers:**
+   - `campus-os/src/lib/supabase/client.ts` — Browser client (`createBrowserSupabaseClient()`).
+   - `campus-os/src/lib/supabase/server.ts` — Added `createCookieSupabaseClient()`, `getOptionalAuthenticatedUser()`, and `requireAuthenticatedUser(request)` supporting **both** browser SSR cookies (Web) and `Authorization: Bearer <token>` headers (future Android client).
+   - `campus-os/src/lib/api-response.ts` — Maps `UnauthorizedError` to HTTP `401` and rethrows `NEXT_PRERENDER_INTERRUPTED` cleanly.
+4. **Enforced Auth + RLS Across All Services & Routes:**
+   - Updated `tasks.service.ts`, `learning.service.ts`, `projects.service.ts`, `dashboard.service.ts`, and `ai.service.ts` to take the user-scoped `supabase` client so PostgreSQL RLS isolates every query by user.
+   - Protected all `/api/*` routes (`/api/tasks`, `/api/subjects`, `/api/topics`, `/api/projects`, `/api/milestones`, `/api/dashboard`, `/api/ai`) with `requireAuthenticatedUser(request)`.
+   - Protected all app pages (`/`, `/tasks`, `/learning`, `/projects`, `/assistant`) to redirect unauthenticated visitors to `/login`.
+5. **Built Login, OAuth Callback & Sign Out:**
+   - `campus-os/src/components/auth/login-form.tsx` & `campus-os/src/app/login/page.tsx` — Email/Password Sign In & Sign Up + **Continue with Google** OAuth.
+   - `campus-os/src/app/auth/callback/route.ts` — Exchanges OAuth/email confirmation `?code=` for a session cookie with open-redirect protection.
+   - `campus-os/src/components/layout/app-shell.tsx` — Hides sidebar on `/login`, displays signed-in email, and adds **Sign Out**.
+6. **Updated `campus-os/README.md`:** Documented stack, architecture, local setup, migrations, auth setup, and Vercel deployment steps.
+
+### Key Concepts Learned
+- **Authentication vs. Authorization (RLS):** Authentication proves *who* the user is (JWT cookie or Bearer token); PostgreSQL Row Level Security enforces *what rows* that user is allowed to read or modify.
+- **Dual Auth for Web + Android:** Accepting both SSR cookies and `Authorization: Bearer <token>` in `requireAuthenticatedUser()` lets the future Expo Android app reuse the exact same `/api/*` backend without changes.
+
+### Verification Run
+- `npm run lint` and `npm run build` passed cleanly with zero errors.
+- Live unauthenticated checks against `next start` passed: `/api/health` (`200`), all protected `/api/*` routes (`401`), all protected pages redirecting to `/login`, and `GET /login` (`200`).
+
+### Your Steps Before Vercel Deployment
+1. **Run `002_auth_rls.sql` in Supabase SQL Editor** (paste `campus-os/supabase/migrations/002_auth_rls.sql` and click **Run**).
+2. **Configure Auth in Supabase Dashboard:**
+   - Under **Authentication → URL Configuration**, set **Site URL** to `http://localhost:3000` and add `http://localhost:3000/auth/callback` to **Redirect URLs**.
+   - Under **Authentication → Providers → Google**, enable Google OAuth and paste your Google Cloud Client ID & Secret (if testing Google login locally).
+3. **Test the Complete App Locally (`cd campus-os && npm run dev`):**
+   - Test Sign Up / Sign In (Email + Google), create tasks/subjects/topics/projects/milestones, check `/` Dashboard, test AI Assistant + Save as Tasks, and test Sign Out / second account isolation.
+4. Tell me when local testing looks good and you're ready to deploy to **Vercel**!
+
+### Debugging Lesson: Unresponsive UI on LAN IP (`403` on Dev JS Chunks)
+- **Symptom:** All buttons and forms rendered visually but did nothing when clicked at `http://192.168.1.118:3000`.
+- **Root Cause:** Next.js 16 blocks cross-origin requests to `/_next/static/chunks/*.js` in development from non-localhost origins (`192.168.1.118`) with `403 Forbidden`, preventing React hydration in the browser.
+- **Fix:** Added `allowedDevOrigins: ["192.168.1.118"]` to `campus-os/next.config.ts` and restarted `npm run dev`. (Note: use `http://localhost:3000` when testing Supabase Auth/OAuth callbacks.)

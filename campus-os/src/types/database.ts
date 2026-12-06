@@ -5,6 +5,7 @@ export type ProjectStatus = "planning" | "in_progress" | "completed" | "on_hold"
 
 export interface Subject {
   id: string;
+  user_id?: string;
   name: string;
   code: string | null;
   color: string;
@@ -23,6 +24,7 @@ export interface Topic {
 
 export interface Project {
   id: string;
+  user_id?: string;
   title: string;
   description: string | null;
   status: ProjectStatus;
@@ -43,6 +45,7 @@ export interface Milestone {
 
 export interface Task {
   id: string;
+  user_id?: string;
   title: string;
   description: string | null;
   priority: TaskPriority;

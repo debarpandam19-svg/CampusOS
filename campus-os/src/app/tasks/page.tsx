@@ -1,19 +1,25 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { TaskManager } from "@/components/tasks/task-manager";
+import { getOptionalAuthenticatedUser } from "@/lib/supabase/server";
 import { listTasks } from "@/services/tasks.service";
 import type { Task } from "@/types/database";
 
 async function TasksLoader() {
   await connection();
+  const auth = await getOptionalAuthenticatedUser();
+  if (!auth) {
+    redirect("/login");
+  }
 
   let initialTasks: Task[] = [];
   let initialError: string | null = null;
 
   try {
-    initialTasks = await listTasks();
+    initialTasks = await listTasks(auth.supabase);
   } catch (err) {
     initialError =
       err instanceof Error
