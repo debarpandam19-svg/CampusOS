@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronDown, GraduationCap, Loader2, Sparkles } from "lucide-react";
 
@@ -16,6 +17,7 @@ import { AssistantWorkspace } from "@/components/assistant/assistant-workspace";
  */
 export function FloatingAssistant() {
   const pathname = usePathname();
+  const [isExpanded, setIsExpanded] = useState(false);
   const {
     isOpen,
     threads,
@@ -45,10 +47,17 @@ export function FloatingAssistant() {
       {isOpen && (
         <aside
           aria-label="Campus Mentor chat panel"
-          className="fixed right-3 bottom-20 z-40 h-[min(78vh,650px)] w-[calc(100vw-1.5rem)] sm:right-5 sm:bottom-20 sm:w-[420px]"
+          className={cn(
+            "fixed right-3 bottom-20 z-40 transition-all duration-200 sm:right-5 sm:bottom-20",
+            isExpanded
+              ? "h-[min(86vh,760px)] w-[calc(100vw-1.5rem)] sm:w-[min(92vw,720px)]"
+              : "h-[min(78vh,650px)] w-[calc(100vw-1.5rem)] sm:w-[420px]"
+          )}
         >
           <AssistantWorkspace
             variant="floating"
+            isExpanded={isExpanded}
+            onToggleExpand={() => setIsExpanded((prev) => !prev)}
             onMinimize={minimizeAssistant}
             onClose={closeAssistant}
           />

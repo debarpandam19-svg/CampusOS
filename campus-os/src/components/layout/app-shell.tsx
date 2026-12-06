@@ -4,20 +4,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowRight,
   Bell,
   GraduationCap,
   LogOut,
   Menu,
-  Sparkles,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import {
-  AssistantProvider,
-  useOptionalAssistant,
-} from "@/components/assistant/assistant-context";
+import { AssistantProvider } from "@/components/assistant/assistant-context";
 import { FloatingAssistant } from "@/components/assistant/floating-assistant";
 import { Button } from "@/components/ui/button";
 import {
@@ -81,47 +76,6 @@ function BrandHeader() {
           Your Personal Academic Tracker
         </span>
       </div>
-    </div>
-  );
-}
-
-function AiSpotlightCard({ onNavigate }: { onNavigate?: () => void }) {
-  const assistant = useOptionalAssistant();
-  const pathname = usePathname();
-
-  return (
-    <div className="mx-3 mb-3 rounded-2xl bg-pastel-amber p-4 text-pastel-amber-fg">
-      <div className="mb-2 flex items-center gap-1.5">
-        <span className="inline-flex size-6 items-center justify-center rounded-full bg-white/80 text-emerald-700">
-          <Sparkles className="size-3.5" />
-        </span>
-        <span className="text-sm font-bold">Campus Mentor</span>
-      </div>
-      <p className="text-xs leading-relaxed opacity-85">
-        Break assignments into tasks and build study plans from your live data.
-      </p>
-      {assistant && !pathname.startsWith("/assistant") ? (
-        <button
-          type="button"
-          onClick={() => {
-            onNavigate?.();
-            assistant.openAssistant();
-          }}
-          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold underline-offset-4 hover:underline"
-        >
-          Open Mentor Panel
-          <ArrowRight className="size-3.5" />
-        </button>
-      ) : (
-        <Link
-          href="/assistant"
-          onClick={onNavigate}
-          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold underline-offset-4 hover:underline"
-        >
-          Open Mentor
-          <ArrowRight className="size-3.5" />
-        </Link>
-      )}
     </div>
   );
 }
@@ -236,7 +190,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex-1 overflow-y-auto">
             <SidebarNav />
           </div>
-          <AiSpotlightCard />
           <AccountFooter
             userEmail={userEmail}
             onSignOut={handleSignOut}
@@ -272,7 +225,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <div className="flex-1 overflow-y-auto">
                     <SidebarNav onNavigate={() => setMobileOpen(false)} />
                   </div>
-                  <AiSpotlightCard onNavigate={() => setMobileOpen(false)} />
                   <AccountFooter
                     userEmail={userEmail}
                     onSignOut={handleSignOut}

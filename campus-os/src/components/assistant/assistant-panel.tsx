@@ -70,9 +70,7 @@ export function AssistantPanel({
       <div>
         <h2 className="text-2xl font-bold tracking-tight">Campus Mentor</h2>
         <p className="text-sm text-muted-foreground">
-          Each of the 4 modes keeps its own separate conversation thread. Use{" "}
-          <code className="rounded bg-muted px-1">@</code> or attach files so
-          your mentor sees your exact context.
+          Your AI-powered academic assistant. Get help with your tasks, subjects, and projects.
         </p>
       </div>
 

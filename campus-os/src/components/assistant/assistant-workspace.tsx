@@ -17,6 +17,7 @@ import {
   ListChecks,
   Loader2,
   Maximize2,
+  Minimize2,
   Minus,
   Paperclip,
   RotateCcw,
@@ -265,12 +266,16 @@ function formatMsgTime(iso: string): string {
 
 interface AssistantWorkspaceProps {
   variant: "floating" | "page";
+  isExpanded?: boolean;
+  onToggleExpand?: () => void;
   onMinimize?: () => void;
   onClose?: () => void;
 }
 
 export function AssistantWorkspace({
   variant,
+  isExpanded = false,
+  onToggleExpand,
   onMinimize,
   onClose,
 }: AssistantWorkspaceProps) {
@@ -569,16 +574,26 @@ export function AssistantWorkspace({
               <RotateCcw className="size-3.5" />
             </Button>
 
-            {variant === "floating" && (
-              <Link
-                href="/assistant"
-                onClick={onMinimize}
-                title="Open full-page view"
-                aria-label="Open full-page AI Mentor view"
-                className="inline-flex size-6 items-center justify-center rounded-md text-emerald-100 transition-colors hover:bg-emerald-800/80 hover:text-white"
+            {variant === "floating" && onToggleExpand && (
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                onClick={onToggleExpand}
+                title={isExpanded ? "Compact size" : "Expand size"}
+                aria-label={
+                  isExpanded
+                    ? "Shrink Campus Mentor window"
+                    : "Expand Campus Mentor window"
+                }
+                className="hidden sm:inline-flex text-emerald-100 hover:bg-emerald-800/80 hover:text-white"
               >
-                <Maximize2 className="size-3.5" />
-              </Link>
+                {isExpanded ? (
+                  <Minimize2 className="size-3.5" />
+                ) : (
+                  <Maximize2 className="size-3.5" />
+                )}
+              </Button>
             )}
 
             {variant === "floating" && onMinimize && (
