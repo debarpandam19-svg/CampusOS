@@ -37,9 +37,9 @@ const PRIORITY_PILL: Record<TaskPriority, string> = {
 };
 
 const PRIORITY_DOT: Record<TaskPriority, string> = {
-  high: "bg-rose-500",
-  medium: "bg-amber-500",
-  low: "bg-sky-500",
+  high: "bg-emerald-700",
+  medium: "bg-emerald-500",
+  low: "bg-emerald-300",
 };
 
 const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {

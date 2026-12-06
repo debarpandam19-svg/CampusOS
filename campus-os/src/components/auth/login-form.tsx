@@ -146,20 +146,20 @@ export function LoginForm({
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden py-10">
-      {/* Subtle Pastel Ambient Backdrop */}
+      {/* Subtle Green Ambient Backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-28 -left-24 size-80 rounded-full bg-pastel-pink/45 blur-3xl"
+        className="pointer-events-none absolute -top-28 -left-24 size-80 rounded-full bg-emerald-200/50 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -bottom-28 size-80 rounded-full bg-pastel-sky/55 blur-3xl"
+        className="pointer-events-none absolute -right-24 -bottom-28 size-80 rounded-full bg-emerald-100/70 blur-3xl"
       />
 
       <div className="relative z-10 w-full max-w-[420px]">
         <Card className="rounded-3xl border-border/80 px-2 py-3 shadow-md">
           <CardHeader className="pb-4 text-center">
-            <div className="mx-auto mb-3 flex size-11 items-center justify-center rounded-2xl bg-pastel-pink text-pastel-pink-fg">
+            <div className="mx-auto mb-3 flex size-11 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
               <GraduationCap className="size-5" />
             </div>
             <CardTitle className="text-2xl font-semibold tracking-tight">
@@ -243,7 +243,7 @@ export function LoginForm({
 
               <Button
                 type="submit"
-                className="h-11 w-full rounded-xl bg-pastel-pink text-pastel-pink-fg hover:brightness-95 font-semibold"
+                className="h-11 w-full rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 font-semibold"
                 disabled={busy}
               >
                 {submitting && <Loader2 className="size-4 animate-spin" />}

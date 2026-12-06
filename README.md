@@ -1,96 +1,290 @@
 # CAMPUS OS
 
-A personal command-centre web application for managing college life, academic tasks, learning progress, personal projects, and context-aware AI study planning.
+### Your college life. One command centre.
+
+[![Live
+Demo](https://img.shields.io/badge/Live%20Demo-Open%20CAMPUS%20OS-2563eb?style=for-the-badge)](https://campus-os-wheat-three.vercel.app)
+
+CAMPUS OS is a personal productivity platform designed to bring the
+moving parts of college life into one place. It brings together academic
+tasks, learning progress, personal projects, and an AI assistant in a
+single workspace.
+
+**Live application:** https://campus-os-wheat-three.vercel.app
+
+> The deployed application currently requires an account to access its
+> main features.
+
+------------------------------------------------------------------------
+
+## Overview
+
+College life often spreads information across notes, to-do lists,
+calendars, documents, and project boards. CAMPUS OS aims to provide one
+organised workspace for managing that activity.
+
+The project is being developed as a full-stack application, with a web
+client first and an Android client planned as a later phase. Both
+clients are intended to use the same backend, database, authentication,
+and AI services.
 
 ## Features
 
-- **Dashboard (`/`):** Live KPI cards, Mon–Sun weekly deadline schedule, task status donut chart, upcoming focus feed, and subject/project progress snapshots.
-- **Task Manager (`/tasks`):** Full-stack CRUD for assignments, reminders, and priorities with search (`?q=` supported from the top header bar), status/priority filters, and optional Subject/Project linking.
-- **Learning Tracker (`/learning`):** Organise subjects into topics with study notes, completion toggles, and progress bars, plus 1-click **Ask AI** shortcuts.
-- **Project Manager (`/projects`):** Track academic and personal projects, target dates, validated `http(s)://` links, ordered milestones, and **Ask AI** shortcuts.
-- **Context-Aware AI Assistant (`/assistant`):** Powered by Google Gemini (`@google/genai`, server-side only) with four modes (**Explain Concept**, **Summarize Notes**, **Break Down Assignment**, **Study Plan**):
-  - Inline `@` mentions & searchable context picker for live Tasks, Subjects, and Projects
-  - Drag-and-drop file attachments (`.pdf`, `.png`, `.jpg`, `.webp`, `.txt`, `.md`, `.csv`, `.json`, and code files up to 3 files / 3 MB total)
-  - Grounded **Context used** source badges and **Save Selected as Tasks** (auto-linked to Subjects/Projects)
-- **Authentication & RLS (`/login`, `/signup`):** Email/Password and Google OAuth via Supabase Auth, Next.js 16 Proxy (`src/proxy.ts`), PostgreSQL Row Level Security (`auth.uid()`), and `Authorization: Bearer <token>` support for future mobile clients.
+  -----------------------------------------------------------------------
+  Module                              Purpose
+  ----------------------------------- -----------------------------------
+  **Dashboard**                       A central overview of today's work,
+                                      upcoming deadlines, pending tasks,
+                                      and progress
 
-## Tech Stack
+  **Task Manager**                    Create, organise, prioritise, and
+                                      track academic and personal tasks
 
-- **Framework:** Next.js 16 (App Router, Turbopack, TypeScript)
-- **UI:** React 19, Tailwind CSS v4, `shadcn/ui`, Lucide Icons
-- **Database & Auth:** Supabase (PostgreSQL, Row Level Security, `@supabase/ssr`)
-- **Validation:** Zod
-- **AI:** Google Gemini API (`@google/genai`, `gemini-3.5-flash-lite`)
-- **Deployment:** Vercel
+  **Learning Tracker**                Organise subjects and topics,
+                                      record learning progress, and keep
+                                      related notes or resources
+
+  **Project Manager**                 Track projects, milestones,
+                                      progress, notes, and useful links
+
+  **AI Assistant**                    Get help explaining concepts,
+                                      summarising material, breaking down
+                                      assignments, and planning study
+                                      work
+  -----------------------------------------------------------------------
+
+### AI assistant
+
+The assistant is intended to support workflows such as:
+
+-   **Explain:** make a difficult concept easier to understand.
+-   **Summarise:** turn supplied learning material into concise notes.
+-   **Break down assignments:** divide a larger assignment into
+    manageable steps.
+-   **Study planning:** help organise topics and study tasks.
+-   **Use app context:** work with relevant tasks, subjects, and
+    projects when that context is made available to the assistant.
+
+AI requests are routed through the server so that the Gemini API key is
+not exposed in the browser or mobile application.
+
+## Technology
+
+  Layer                    Technology
+  ------------------------ -----------------------------------
+  Web framework            Next.js 16 App Router
+  UI library               React 19
+  Language                 TypeScript
+  Styling                  Tailwind CSS v4
+  UI components            shadcn/ui with Base UI
+  Icons                    Lucide
+  Backend                  Next.js Route Handlers
+  Database                 Supabase PostgreSQL
+  Authentication           Supabase Auth
+  Server-side validation   Zod
+  AI integration           Google Gemini via `@google/genai`
+  Deployment               Vercel
+  Version control          Git and GitHub
 
 ## Architecture
 
-```text
-Browser / Mobile Client
-  │  (Cookies on Web | Authorization: Bearer <token> on Mobile)
-  ▼
-Next.js Proxy (src/proxy.ts)        ──► Refreshes SSR cookies & guards page routes
-  ▼
-Next.js Route Handlers (src/app/api/*)
-  ├─ 1. Verify Auth (src/lib/supabase/server.ts)
-  ├─ 2. Validate Input (src/lib/validators/*.ts)
-  └─ 3. Execute Business Logic (src/services/*.service.ts)
-        ├─► Supabase PostgreSQL (RLS enforced per auth.uid())
-        └─► Google Gemini API (src/lib/gemini/client.ts)
+The web application follows a Next.js full-stack architecture. The
+browser handles the user interface, while server-side Route Handlers
+validate requests and communicate with Supabase or Gemini.
+
+``` text
+                    ┌─────────────────────┐
+                    │       User          │
+                    └──────────┬──────────┘
+                               │
+                               ▼
+                    ┌─────────────────────┐
+                    │   Next.js / React   │
+                    │    Web interface    │
+                    └──────────┬──────────┘
+                               │ HTTP requests
+                               ▼
+                    ┌─────────────────────┐
+                    │ Next.js Route       │
+                    │ Handlers (API)      │
+                    └──────┬────────┬─────┘
+                           │        │
+                 ┌─────────▼───┐  ┌─▼────────────┐
+                 │  Supabase  │  │ Gemini API   │
+                 │ PostgreSQL │  │ (server-side)│
+                 └────────────┘  └──────────────┘
 ```
 
-## API Endpoints
+The planned Android application will connect to the same backend rather
+than maintaining a separate database or duplicating business logic.
 
-All `/api/*` routes (except `/api/health`) require a valid Supabase session cookie or an `Authorization: Bearer <access_token>` header:
+## Repository structure
 
-- `GET /api/health` — Live database connectivity check
-- `GET /api/dashboard` — Aggregated dashboard overview
-- `GET, POST /api/tasks` · `GET, PATCH, DELETE /api/tasks/[id]` — Task CRUD
-- `GET, POST /api/subjects` · `PATCH, DELETE /api/subjects/[id]` — Subject CRUD
-- `GET, POST /api/topics` · `PATCH, DELETE /api/topics/[id]` — Topic CRUD
-- `GET, POST /api/projects` · `PATCH, DELETE /api/projects/[id]` — Project CRUD
-- `GET, POST /api/milestones` · `PATCH, DELETE /api/milestones/[id]` — Milestone CRUD
-- `POST /api/ai` — Context-aware Gemini AI assistant
-- `GET /auth/callback` — OAuth & email confirmation PKCE code exchange
+The repository keeps project-level documentation separate from the
+Next.js application.
 
-## Local Setup
-
-1. **Install dependencies:**
-   ```bash
-   cd campus-os
-   npm install
-   ```
-
-2. **Configure environment variables:**
-   Copy `campus-os/.env.example` to `campus-os/.env.local` and fill in your credentials:
-   ```env
-   NEXT_PUBLIC_SUPABASE_URL="https://<your-project-ref>.supabase.co"
-   NEXT_PUBLIC_SUPABASE_ANON_KEY="sb_publishable_..."
-   SUPABASE_SERVICE_ROLE_KEY="sb_secret_..."
-   GEMINI_API_KEY="your_google_ai_studio_key"
-   ```
-
-3. **Run database migrations in Supabase SQL Editor:**
-   Run in order:
-   1. `campus-os/supabase/migrations/001_initial_schema.sql`
-   2. `campus-os/supabase/migrations/002_auth_rls.sql`
-
-4. **Enable Auth Providers in Supabase:**
-   - **Email:** Enabled under **Authentication → Providers → Email**.
-   - **Google OAuth:** Enable **Google** under **Authentication → Providers** and add `http://localhost:3000/auth/callback` (and your Vercel callback URL `https://<your-app>.vercel.app/auth/callback`) under **Authentication → URL Configuration → Redirect URLs**.
-
-5. **Start the development server:**
-   ```bash
-   npm run dev
-   ```
-   Open [http://localhost:3000](http://localhost:3000).
-
-## Verification & Vercel Deployment
-
-```bash
-cd campus-os
-npm run lint
-npm run build
+``` text
+CampusOS/
+├── README.md
+├── LEARNING.md
+├── rules.md
+└── campus-os/
+    ├── src/
+    ├── public/
+    ├── supabase/
+    │   └── migrations/
+    ├── package.json
+    └── ...
 ```
 
-When deploying to **Vercel**, set the project **Root Directory** to `campus-os`, add the 4 environment variables from `.env.example`, and configure your production **Site URL** and **Redirect URLs** (`https://<your-app>.vercel.app/auth/callback`) in Supabase.
+The exact contents of `src/` may evolve as the application develops.
+
+## Getting started
+
+### Prerequisites
+
+-   Node.js (use a currently supported LTS release)
+-   npm
+-   A Supabase project
+-   A Google AI Studio API key for Gemini features
+
+### 1. Clone the repository
+
+``` bash
+git clone https://github.com/debarpandam19-svg/CampusOS.git
+cd CampusOS/campus-os
+```
+
+### 2. Install dependencies
+
+``` bash
+npm install
+```
+
+### 3. Configure environment variables
+
+Create a local environment file from the example:
+
+``` bash
+cp .env.example .env.local
+```
+
+Add the values required by the project. Keep secret keys in
+`.env.local`; never commit this file.
+
+Typical configuration includes the Supabase project URL and keys, plus
+the Gemini API key. Use the exact variable names documented in
+`campus-os/.env.example`.
+
+### 4. Set up the database
+
+Run the SQL migration files in your Supabase project's SQL Editor, in
+the order supplied by the repository:
+
+1.  `supabase/migrations/001_initial_schema.sql`
+2.  `supabase/migrations/002_auth_rls.sql`
+
+These migrations establish the application schema and the configured
+row-level security policies. Review the migration files before applying
+them to an existing database.
+
+### 5. Configure authentication
+
+In the Supabase dashboard, configure the local development site URL and
+the authentication callback URL:
+
+``` text
+Site URL:      http://localhost:3000
+Redirect URL:  http://localhost:3000/auth/callback
+```
+
+Enable Google OAuth in Supabase only if you have configured its provider
+credentials.
+
+### 6. Run the development server
+
+``` bash
+npm run dev
+```
+
+Open http://localhost:3000 in your browser.
+
+## Useful commands
+
+Run these from the `campus-os/` directory.
+
+  Command           What it does
+  ----------------- ---------------------------------------------
+  `npm install`     Installs dependencies listed by the project
+  `npm run dev`     Starts the local development server
+  `npm run lint`    Runs the project's lint checks
+  `npm run build`   Creates a production build
+
+## Deployment
+
+The web application is deployed on Vercel.
+
+**Live demo:** [Open CAMPUS
+OS](https://campus-os-wheat-three.vercel.app)
+
+When configuring the Vercel project, set the Root Directory to:
+
+``` text
+campus-os
+```
+
+Add the required environment variables in Vercel's project settings.
+Configure the production authentication callback URL in Supabase to
+match the deployed domain and callback route.
+
+After deployment, verify the production build, authentication flow,
+database access, and server-side AI requests. A successful deployment
+does not by itself confirm that every integration is configured
+correctly.
+
+## Security
+
+Security is part of the application architecture, not an afterthought.
+
+-   Keep Gemini and other secret API keys on the server.
+-   Do not expose Supabase service-role credentials in client-side code.
+-   Validate incoming API data on the server.
+-   Use Supabase Row Level Security to restrict records to their owners.
+-   Treat requests from web and future mobile clients as untrusted until
+    authenticated and authorised.
+-   Keep local environment files and secrets out of Git.
+
+## Roadmap
+
+The project is being developed in stages:
+
+-   [x] Establish the web application and deploy it.
+-   [ ] Complete and verify the core task, learning, and project
+    workflows.
+-   [ ] Connect and verify persistent Supabase-backed data.
+-   [ ] Complete the server-side Gemini assistant workflows.
+-   [ ] Test authentication and user-level data isolation.
+-   [ ] Improve error handling, accessibility, and responsive behaviour.
+-   [ ] Build the Android client using React Native and Expo.
+-   [ ] Integrate Jetpack Compose Material 3 components through Expo UI
+    where supported.
+-   [ ] Connect the Android client to the existing backend and database.
+
+The roadmap reflects intended work; unchecked items should not be
+interpreted as completed features.
+
+## Project direction
+
+CAMPUS OS is both a practical product and a learning project. Its
+development focuses on understanding how a modern application works end
+to end: user interfaces, APIs, databases, authentication, AI
+integrations, testing, version control, and deployment.
+
+The long-term goal is to maintain one coherent product across web and
+Android, sharing backend services and user data.
+
+## License
+
+No license has been specified yet. Unless a license is added to this
+repository, all rights remain with the copyright holder and reuse is not
+automatically granted.

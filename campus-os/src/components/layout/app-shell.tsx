@@ -85,7 +85,7 @@ function AiSpotlightCard({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="mx-3 mb-3 rounded-2xl bg-pastel-amber p-4 text-pastel-amber-fg">
       <div className="mb-2 flex items-center gap-1.5">
-        <span className="inline-flex size-6 items-center justify-center rounded-full bg-white/80 text-amber-600 dark:bg-black/25 dark:text-amber-300">
+        <span className="inline-flex size-6 items-center justify-center rounded-full bg-white/80 text-emerald-700">
           <Sparkles className="size-3.5" />
         </span>
         <span className="text-sm font-bold">AI Copilot</span>
