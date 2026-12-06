@@ -266,7 +266,7 @@ export function TaskManager({
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Task Manager</h2>
           <p className="text-sm text-muted-foreground">
-            Track assignments, reminders, and priorities backed by Supabase.
+            Track assignments, reminders, and priorities.
           </p>
         </div>
         <div className="flex items-center gap-2">
