@@ -65,13 +65,14 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isLoginPage = pathname.startsWith("/login");
+  const isAuthPage =
+    pathname.startsWith("/login") || pathname.startsWith("/signup");
 
-  if (!user && !isLoginPage) {
+  if (!user && !isAuthPage) {
     return redirectWithCookies(new URL("/login", request.url), supabaseResponse);
   }
 
-  if (user && isLoginPage) {
+  if (user && isAuthPage) {
     return redirectWithCookies(new URL("/", request.url), supabaseResponse);
   }
 

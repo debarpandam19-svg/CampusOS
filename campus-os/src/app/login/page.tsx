@@ -17,12 +17,14 @@ async function LoginGate({ searchParams }: LoginPageProps) {
   }
 
   const params = await searchParams;
-  return <LoginForm initialError={params.error ?? null} />;
+  return <LoginForm mode="signin" initialError={params.error ?? null} />;
 }
 
 export default function LoginPage(props: LoginPageProps) {
   return (
-    <Suspense fallback={<div className="py-16 text-center text-sm">Loading...</div>}>
+    <Suspense
+      fallback={<div className="py-16 text-center text-sm">Loading...</div>}
+    >
       <LoginGate searchParams={props.searchParams} />
     </Suspense>
   );
