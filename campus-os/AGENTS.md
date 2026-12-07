@@ -88,8 +88,8 @@ When starting or branching into a new chat:
 - [x] **Milestone 5:** Project Manager (Projects & Milestones)
 - [x] **Milestone 6:** Live Dashboard
 - [x] **Milestone 7:** Gemini AI Assistant
-- [ ] **Milestone 8:** Auth, Row Level Security (RLS), Polish & Vercel Deployment *(Code & local verification complete; ready for Vercel deploy)*
-- [ ] **Android Phase (A1–A6):** React Native + Expo + Jetpack Compose client *(Deferred until web app is stable & deployed)*
+- [x] **Milestone 8:** Auth, Row Level Security (RLS), Polish & Vercel Deployment *(Deployed on Vercel)*
+- [ ] **Android Phase (A1–A6):** React Native + Expo + Jetpack Compose client *(Next phase; deferred until explicitly approved by the user)*
 
 ---
 
@@ -312,7 +312,7 @@ npm run dev
 
 ---
 
-## Milestone 8: Auth, Row Level Security (RLS), Polish & Context-Aware AI *(Ready for Vercel Deploy)*
+## Milestone 8: Auth, Row Level Security (RLS), Polish & Context-Aware AI ✅
 
 ### What Was Done (Agent)
 1. **Installed `@supabase/ssr`** in `campus-os/package.json` for cookie-based SSR authentication alongside Bearer token support.
@@ -348,10 +348,8 @@ npm run dev
 - Live unauthenticated checks against `next start` passed: `/api/health` (`200`), protected `/api/*` routes (`401`), protected pages (`307` → `/login`), `GET /login` (`200`), and `<meta name="darkreader-lock" content="true"/>` present.
 - Google OAuth sign-in, session persistence, and Sign Out verified locally by user.
 
-### Remaining Step: Deploy to Vercel
-1. Import the GitHub repository in **Vercel** with **Root Directory** set to `campus-os`.
-2. Add all 4 environment variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`) in Vercel Project Settings.
-3. Deploy, then add `https://<your-app>.vercel.app` as **Site URL** and `https://<your-app>.vercel.app/auth/callback` in **Supabase → Authentication → URL Configuration → Redirect URLs**.
+### Deployment (Completed)
+- Deployed to **Vercel** (`https://campus-os-wheat-three.vercel.app`) with **Root Directory** set to `campus-os`, all 4 environment variables configured (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`), and Supabase Site URL + `/auth/callback` Redirect URL configured.
 
 ### Debugging Lesson: Unresponsive UI on LAN IP (`403` on Dev JS Chunks)
 - **Symptom:** All buttons and forms rendered visually but did nothing when clicked at `http://192.168.1.118:3000`.
@@ -375,4 +373,6 @@ npm run dev
    - Updated `campus-os/src/lib/validators/ai.ts`, `campus-os/src/lib/gemini/client.ts`, `campus-os/src/services/ai.service.ts`, and `campus-os/src/app/api/ai/route.ts` to support multi-turn `history`, a warm yet direct teacher/guide/mentor `systemInstruction`, rolling daily AI credit tracking (`getAiCreditStatus`), and friendly `"AI credits are exhausted right now. Please come back in ..."` messages on `429`/quota errors.
    - Added `campus-os/src/services/assistant-context.service.ts` and `GET /api/assistant/context` so `@mentions`, workspace context, and credit status load from any route.
    - Created `AssistantProvider` (`campus-os/src/components/assistant/assistant-context.tsx`), `AssistantWorkspace` (`campus-os/src/components/assistant/assistant-workspace.tsx`), and `FloatingAssistant` (`campus-os/src/components/assistant/floating-assistant.tsx`) with an Amazon customer-support-style expandable/minimizable side drawer, separate per-mode multi-turn threads with per-mode Clear controls, live credit meter & reset countdown, and wired **Ask AI** buttons across Dashboard, Tasks, Learning, and Projects.
+4. **Hover-Expandable Mini Icon Desktop Sidebar:**
+   - Updated `campus-os/src/components/layout/app-shell.tsx` so the desktop sidebar (`md:` and up) defaults to a `72px` (`w-[72px]`) mini icon rail and smoothly expands as an overlay (`w-64 shadow-xl`) when hovered (`onMouseEnter`/`onMouseLeave` with a `120ms` close delay) or focused (`onFocusCapture`/`onBlurCapture`), preventing main-content layout shift while keeping the mobile `Sheet` drawer unchanged.
 

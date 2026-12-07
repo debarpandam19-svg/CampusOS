@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -26,10 +26,11 @@ import { GlobalSearch } from "./global-search";
 import { NAV_ITEMS } from "./nav-items";
 
 interface SidebarNavProps {
+  collapsed?: boolean;
   onNavigate?: () => void;
 }
 
-function SidebarNav({ onNavigate }: SidebarNavProps) {
+function SidebarNav({ collapsed = false, onNavigate }: SidebarNavProps) {
   const pathname = usePathname();
 
   return (
@@ -46,15 +47,23 @@ function SidebarNav({ onNavigate }: SidebarNavProps) {
             key={item.href}
             href={item.href}
             onClick={onNavigate}
+            title={collapsed ? item.label : undefined}
             className={cn(
-              "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all",
+              "flex items-center gap-3 overflow-hidden rounded-xl px-4 py-2.5 text-sm font-medium transition-colors",
               isActive
                 ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold shadow-2xs"
                 : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
             )}
           >
             <Icon className="size-4 shrink-0" />
-            <span>{item.label}</span>
+            <span
+              className={cn(
+                "whitespace-nowrap transition-opacity duration-150",
+                collapsed ? "pointer-events-none opacity-0" : "opacity-100"
+              )}
+            >
+              {item.label}
+            </span>
           </Link>
         );
       })}
@@ -62,13 +71,18 @@ function SidebarNav({ onNavigate }: SidebarNavProps) {
   );
 }
 
-function BrandHeader() {
+function BrandHeader({ collapsed = false }: { collapsed?: boolean }) {
   return (
-    <div className="flex items-center gap-3 px-5 py-5">
-      <div className="flex size-9 items-center justify-center rounded-full bg-pastel-pink text-pastel-pink-fg shadow-2xs">
+    <div className="flex items-center gap-3 overflow-hidden px-4.5 py-5">
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-pastel-pink text-pastel-pink-fg shadow-2xs">
         <GraduationCap className="size-4.5" />
       </div>
-      <div className="flex flex-col">
+      <div
+        className={cn(
+          "flex min-w-0 flex-col whitespace-nowrap transition-opacity duration-150",
+          collapsed ? "pointer-events-none opacity-0" : "opacity-100"
+        )}
+      >
         <span className="text-sm font-bold tracking-wider uppercase">
           CAMPUS OS
         </span>
@@ -81,10 +95,12 @@ function BrandHeader() {
 }
 
 function AccountFooter({
+  collapsed = false,
   userEmail,
   onSignOut,
   signingOut,
 }: {
+  collapsed?: boolean;
   userEmail: string | null;
   onSignOut: () => void;
   signingOut: boolean;
@@ -94,13 +110,18 @@ function AccountFooter({
   return (
     <div className="border-t border-sidebar-border p-3 space-y-2">
       {userEmail && (
-        <div className="flex items-center gap-2.5 rounded-xl bg-muted/60 px-2.5 py-2">
+        <div
+          className="flex items-center gap-2.5 overflow-hidden rounded-xl bg-muted/60 px-2.5 py-2"
+          title={userEmail}
+        >
           <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-pastel-sky text-xs font-bold text-pastel-sky-fg">
             {initial}
           </div>
           <p
-            className="truncate text-xs font-medium text-foreground/85"
-            title={userEmail}
+            className={cn(
+              "truncate whitespace-nowrap text-xs font-medium text-foreground/85 transition-opacity duration-150",
+              collapsed ? "pointer-events-none opacity-0" : "opacity-100"
+            )}
           >
             {userEmail}
           </p>
@@ -109,12 +130,22 @@ function AccountFooter({
       <Button
         variant="ghost"
         size="sm"
-        className="w-full justify-start rounded-xl text-muted-foreground hover:text-foreground"
+        className="w-full justify-start gap-3 overflow-hidden rounded-xl px-4 text-muted-foreground hover:text-foreground"
         onClick={onSignOut}
         disabled={signingOut}
+        title={
+          collapsed ? (signingOut ? "Signing out..." : "Sign Out") : undefined
+        }
       >
-        <LogOut className="size-4" />
-        {signingOut ? "Signing out..." : "Sign Out"}
+        <LogOut className="size-4 shrink-0" />
+        <span
+          className={cn(
+            "whitespace-nowrap transition-opacity duration-150",
+            collapsed ? "pointer-events-none opacity-0" : "opacity-100"
+          )}
+        >
+          {signingOut ? "Signing out..." : "Sign Out"}
+        </span>
       </Button>
     </div>
   );
@@ -122,10 +153,55 @@ function AccountFooter({
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+  const [sidebarFocused, setSidebarFocused] = useState(false);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+
+  const isSidebarExpanded = sidebarHovered || sidebarFocused;
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
+
+  function handleSidebarMouseEnter() {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setSidebarHovered(true);
+  }
+
+  function handleSidebarMouseLeave() {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = setTimeout(() => {
+      setSidebarHovered(false);
+      closeTimerRef.current = null;
+    }, 120);
+  }
+
+  function handleSidebarFocusCapture() {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setSidebarFocused(true);
+  }
+
+  function handleSidebarBlurCapture(e: React.FocusEvent<HTMLElement>) {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+      setSidebarFocused(false);
+    }
+  }
 
   const isAuthPage =
     pathname.startsWith("/login") || pathname.startsWith("/signup");
@@ -184,18 +260,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <AssistantProvider userEmail={userEmail}>
       <div className="flex min-h-screen bg-background">
-        {/* Desktop Sidebar */}
-        <aside className="hidden w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex">
-          <BrandHeader />
-          <div className="flex-1 overflow-y-auto">
-            <SidebarNav />
-          </div>
-          <AccountFooter
-            userEmail={userEmail}
-            onSignOut={handleSignOut}
-            signingOut={signingOut}
-          />
-        </aside>
+        {/* Desktop Mini Icon Siderail + Hover-Expandable Overlay */}
+        <div className="hidden w-[72px] shrink-0 md:block">
+          <aside
+            aria-label="Sidebar navigation"
+            data-expanded={isSidebarExpanded}
+            onMouseEnter={handleSidebarMouseEnter}
+            onMouseLeave={handleSidebarMouseLeave}
+            onFocusCapture={handleSidebarFocusCapture}
+            onBlurCapture={handleSidebarBlurCapture}
+            className={cn(
+              "fixed inset-y-0 left-0 z-40 flex flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width,box-shadow] duration-200 ease-out",
+              isSidebarExpanded ? "w-64 shadow-xl" : "w-[72px]"
+            )}
+          >
+            <BrandHeader collapsed={!isSidebarExpanded} />
+            <div className="flex-1 overflow-y-auto overflow-x-hidden">
+              <SidebarNav collapsed={!isSidebarExpanded} />
+            </div>
+            <AccountFooter
+              collapsed={!isSidebarExpanded}
+              userEmail={userEmail}
+              onSignOut={handleSignOut}
+              signingOut={signingOut}
+            />
+          </aside>
+        </div>
 
         {/* Main Content Area */}
         <div className="flex min-w-0 flex-1 flex-col">
