@@ -9,6 +9,8 @@ import {
   getDashboardOverview,
   type DashboardOverview,
 } from "@/services/dashboard.service";
+import { getUserPreferences } from "@/services/preferences.service";
+import type { WeekStartsOn } from "@/types/database";
 
 const EMPTY_OVERVIEW: DashboardOverview = {
   tasks: {
@@ -48,9 +50,17 @@ async function DashboardLoader() {
     generatedAt: new Date().toISOString(),
   };
   let error: string | null = null;
+  let displayName: string | null = null;
+  let weekStartsOn: WeekStartsOn = "monday";
 
   try {
-    overview = await getDashboardOverview(auth.supabase);
+    const [loadedOverview, prefResult] = await Promise.all([
+      getDashboardOverview(auth.supabase),
+      getUserPreferences(auth.supabase, auth.user),
+    ]);
+    overview = loadedOverview;
+    displayName = prefResult.preferences.display_name;
+    weekStartsOn = prefResult.preferences.week_starts_on;
   } catch (err) {
     error =
       err instanceof Error
@@ -58,7 +68,14 @@ async function DashboardLoader() {
         : "Failed to load dashboard overview.";
   }
 
-  return <DashboardView overview={overview} error={error} />;
+  return (
+    <DashboardView
+      overview={overview}
+      error={error}
+      displayName={displayName}
+      weekStartsOn={weekStartsOn}
+    />
+  );
 }
 
 export default function DashboardPage() {

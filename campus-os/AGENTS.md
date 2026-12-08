@@ -33,7 +33,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## 2. Stack & Simplicity Rules
 - **Agreed Web Stack:** Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui, Supabase (PostgreSQL + Auth/RLS), Next.js Route Handlers, Google Gemini (`@google/genai`), Git/GitHub, Vercel.
-- **Theme:** System toggle only for now.
+- **Theme:** Light original palette only (dark mode and extra color themes removed; `globals.css` uses the original tonal green pastel SaaS palette).
 - **No Unnecessary Complexity:** Do not introduce extra frameworks, overlapping UI libraries, separate Express servers, or premature abstractions without explaining why and getting approval first.
 - **Modular Files:** Keep files focused with one clear responsibility per file.
 - **Preserve Working Code:** Do not rewrite already-working components or files unnecessarily.
@@ -375,4 +375,24 @@ npm run dev
    - Created `AssistantProvider` (`campus-os/src/components/assistant/assistant-context.tsx`), `AssistantWorkspace` (`campus-os/src/components/assistant/assistant-workspace.tsx`), and `FloatingAssistant` (`campus-os/src/components/assistant/floating-assistant.tsx`) with an Amazon customer-support-style expandable/minimizable side drawer, separate per-mode multi-turn threads with per-mode Clear controls, live credit meter & reset countdown, and wired **Ask AI** buttons across Dashboard, Tasks, Learning, and Projects.
 4. **Hover-Expandable Mini Icon Desktop Sidebar:**
    - Updated `campus-os/src/components/layout/app-shell.tsx` so the desktop sidebar (`md:` and up) defaults to a `72px` (`w-[72px]`) mini icon rail and smoothly expands as an overlay (`w-64 shadow-xl`) when hovered (`onMouseEnter`/`onMouseLeave` with a `120ms` close delay) or focused (`onFocusCapture`/`onBlurCapture`), preventing main-content layout shift while keeping the mobile `Sheet` drawer unchanged.
+
+---
+
+## Original UI Restore, Settings & Docked Campus Mentor Fixes ✅
+
+### What Was Done
+1. **Restored Original Vercel-Deployed UI (`HEAD` `29aa808` Baseline):**
+   - Reverted frontend redesign changes across `layout.tsx` (`Geist` + `Geist_Mono`), `globals.css` (white sidebar + tonal green pastel palette + `0.75rem` radius), `dashboard-view.tsx`, `dashboard-ask-ai.tsx`, `task-manager.tsx`, `learning-tracker.tsx`, `project-manager.tsx`, `login-form.tsx`, `global-search.tsx`, `formatted-response.tsx`, and `assistant-panel.tsx`.
+   - Removed dark mode and multi-theme switching (`src/lib/theme.ts`, `src/components/theme/theme-provider.tsx`, `src/components/settings/appearance-section.tsx`) while keeping `color_mode` / `theme_id` fields backward-compatible in `004_user_preferences.sql` and preferences services.
+   - Deleted untracked leftovers (`campus-os-fresh/` and `campus-os/campus-frontend.zip`).
+2. **Kept Top-Bar Bell Icon Removal & AppShell Preferences Wiring (`app-shell.tsx`, `nav-items.ts`):**
+   - Removed the `<Bell />` icon link from the sticky top bar in `app-shell.tsx`.
+   - Added `Settings` to `nav-items.ts`, wrapped the app in `PreferencesProvider`, wired `display_name` into the sidebar footer, and linked the top-right avatar and sidebar account row to `/settings`.
+3. **Kept Settings Feature Refactored to Original UI (`settings-view.tsx`, `workspace-section.tsx`, `account-section.tsx`, `/api/preferences`, `/api/export`, `/api/account`):**
+   - Kept the 3 functional tabs (**Workspace**, **Campus Mentor**, **Account**) and all backend endpoints (`GET`/`PATCH /api/preferences`, `GET /api/export`, `GET`/`DELETE /api/account`, plus `displayName` and `weekStartsOn` wiring in `page.tsx`/`dashboard-view.tsx`, `timeFormat` in `local-deadline.tsx`, and defaults in `assistant-context.tsx`).
+   - Refactored Settings cards, segmented controls, badges, and buttons to match the original `rounded-2xl` / `rounded-xl` pastel-green UI.
+4. **Kept AI Assistant UI Fix Refactored to Original UI (`floating-assistant.tsx`, `assistant-workspace.tsx`):**
+   - Kept the full-height docked right slide-over drawer (`FloatingAssistant`) and the 2-column `/assistant` studio layout (`AssistantWorkspace` with left Mode, Workspace Context checklist, and Daily Allowance rail + `ArrowUpRight` full-workspace link).
+   - Restyled the floating trigger, `bg-emerald-950` header, `bg-slate-50/75` canvas, `bg-emerald-800` user bubbles, `bg-white` Mentor bubbles, and `rounded-2xl` composer to match the original `29aa808` visual language.
+
 

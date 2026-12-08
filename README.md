@@ -22,11 +22,13 @@ The project is being developed as a full-stack application, with a web client fi
 
 | Module | Purpose |
 | --- | --- |
-| **Dashboard** | A central overview of today's work, upcoming deadlines, pending tasks, and progress |
-| **Task Manager** | Create, organise, prioritise, and track academic and personal tasks |
+| **Dashboard** | A central overview of today's work, weekly schedule, upcoming deadlines, and progress |
+| **Task Manager** | Create, organise, prioritise, and track academic and personal tasks with date/time deadlines |
 | **Learning Tracker** | Organise subjects and topics, record learning progress, and keep related notes or resources |
-| **Project Manager** | Track projects, milestones, progress, notes, and useful links |
-| **AI Assistant** | Get help explaining concepts, summarising material, breaking down assignments, and planning study work |
+| **Project Manager** | Track projects, milestones, progress, target deadlines, and useful links |
+| **Global Search** | Search tasks, subjects, topics, projects, and milestones from anywhere (`Ctrl/Cmd + K`) |
+| **AI Assistant** | Docked Campus Mentor side drawer and `/assistant` workspace for explanations, summaries, breakdowns, and study plans |
+| **Settings** | Configure workspace defaults, Campus Mentor defaults, profile/password, JSON export, and account deletion |
 
 ### AI Assistant
 
@@ -94,9 +96,8 @@ The repository keeps project-level documentation separate from the Next.js appli
 ```text
 CampusOS/
 ├── README.md
-├── LEARNING.md
-├── rules.md
 └── campus-os/
+    ├── AGENTS.md
     ├── src/
     ├── public/
     ├── supabase/
@@ -119,7 +120,7 @@ The exact contents of `src/` may evolve as the application develops.
 ### 1. Clone the repository
 
 ```bash
-git clone [https://github.com/debarpandam19-svg/CampusOS.git](https://github.com/debarpandam19-svg/CampusOS.git)
+git clone https://github.com/debarpandam19-svg/CampusOS.git
 cd CampusOS/campus-os
 ```
 
@@ -147,8 +148,10 @@ Run the SQL migration files in your Supabase project's SQL Editor, in the order 
 
 1. `supabase/migrations/001_initial_schema.sql`
 2. `supabase/migrations/002_auth_rls.sql`
+3. `supabase/migrations/003_project_target_timestamptz.sql`
+4. `supabase/migrations/004_user_preferences.sql`
 
-These migrations establish the application schema and the configured row-level security policies. Review the migration files before applying them to an existing database.
+These migrations establish the application schema, row-level security policies, timestamped project deadlines, and per-user preferences. Review the migration files before applying them to an existing database.
 
 ### 5. Configure authentication
 

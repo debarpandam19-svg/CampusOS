@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useOptionalPreferences } from "@/components/settings/preferences-context";
 import { formatDeadlineDisplay, isDateOnlyValue } from "@/lib/utils";
 
 const emptySubscribe = () => () => {};
@@ -20,6 +21,9 @@ export function LocalDeadline({
   includeYear = true,
   prefix = "",
 }: LocalDeadlineProps) {
+  const prefsCtx = useOptionalPreferences();
+  const timeFormat = prefsCtx?.preferences.time_format ?? "system";
+
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -41,7 +45,7 @@ export function LocalDeadline({
   return (
     <span>
       {prefix}
-      {formatDeadlineDisplay(value, { includeYear })}
+      {formatDeadlineDisplay(value, { includeYear, timeFormat })}
     </span>
   );
 }

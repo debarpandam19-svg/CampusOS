@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bell,
   GraduationCap,
   LogOut,
   Menu,
@@ -14,6 +13,10 @@ import { cn } from "@/lib/utils";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { AssistantProvider } from "@/components/assistant/assistant-context";
 import { FloatingAssistant } from "@/components/assistant/floating-assistant";
+import {
+  PreferencesProvider,
+  useOptionalPreferences,
+} from "@/components/settings/preferences-context";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -97,22 +100,26 @@ function BrandHeader({ collapsed = false }: { collapsed?: boolean }) {
 function AccountFooter({
   collapsed = false,
   userEmail,
+  displayName,
   onSignOut,
   signingOut,
 }: {
   collapsed?: boolean;
   userEmail: string | null;
+  displayName: string | null;
   onSignOut: () => void;
   signingOut: boolean;
 }) {
-  const initial = userEmail ? userEmail.charAt(0).toUpperCase() : "U";
+  const label = displayName?.trim() || userEmail;
+  const initial = label ? label.charAt(0).toUpperCase() : "U";
 
   return (
     <div className="border-t border-sidebar-border p-3 space-y-2">
-      {userEmail && (
-        <div
-          className="flex items-center gap-2.5 overflow-hidden rounded-xl bg-muted/60 px-2.5 py-2"
-          title={userEmail}
+      {label && (
+        <Link
+          href="/settings"
+          className="flex items-center gap-2.5 overflow-hidden rounded-xl bg-muted/60 px-2.5 py-2 transition-colors hover:bg-muted"
+          title={userEmail ? `${label} (${userEmail})` : label}
         >
           <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-pastel-sky text-xs font-bold text-pastel-sky-fg">
             {initial}
@@ -123,9 +130,9 @@ function AccountFooter({
               collapsed ? "pointer-events-none opacity-0" : "opacity-100"
             )}
           >
-            {userEmail}
+            {label}
           </p>
-        </div>
+        </Link>
       )}
       <Button
         variant="ghost"
@@ -251,112 +258,171 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  return (
+    <PreferencesProvider userEmail={userEmail}>
+      <AssistantProvider userEmail={userEmail}>
+        <AppShellLayout
+          pathname={pathname}
+          userEmail={userEmail}
+          mobileOpen={mobileOpen}
+          setMobileOpen={setMobileOpen}
+          isSidebarExpanded={isSidebarExpanded}
+          handleSidebarMouseEnter={handleSidebarMouseEnter}
+          handleSidebarMouseLeave={handleSidebarMouseLeave}
+          handleSidebarFocusCapture={handleSidebarFocusCapture}
+          handleSidebarBlurCapture={handleSidebarBlurCapture}
+          handleSignOut={handleSignOut}
+          signingOut={signingOut}
+        >
+          {children}
+        </AppShellLayout>
+      </AssistantProvider>
+    </PreferencesProvider>
+  );
+}
+
+interface AppShellLayoutProps {
+  pathname: string;
+  userEmail: string | null;
+  mobileOpen: boolean;
+  setMobileOpen: (open: boolean) => void;
+  isSidebarExpanded: boolean;
+  handleSidebarMouseEnter: () => void;
+  handleSidebarMouseLeave: () => void;
+  handleSidebarFocusCapture: () => void;
+  handleSidebarBlurCapture: (e: React.FocusEvent<HTMLElement>) => void;
+  handleSignOut: () => void;
+  signingOut: boolean;
+  children: React.ReactNode;
+}
+
+function AppShellLayout({
+  pathname,
+  userEmail,
+  mobileOpen,
+  setMobileOpen,
+  isSidebarExpanded,
+  handleSidebarMouseEnter,
+  handleSidebarMouseLeave,
+  handleSidebarFocusCapture,
+  handleSidebarBlurCapture,
+  handleSignOut,
+  signingOut,
+  children,
+}: AppShellLayoutProps) {
+  const prefsCtx = useOptionalPreferences();
+  const displayName = prefsCtx?.preferences.display_name?.trim() || null;
+
   const currentPage =
     NAV_ITEMS.find((item) =>
       item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
-    ) ?? NAV_ITEMS[0];
-  const userInitial = userEmail ? userEmail.charAt(0).toUpperCase() : "C";
+    ) ??
+    (pathname.startsWith("/assistant")
+      ? { label: "Campus Mentor" }
+      : NAV_ITEMS[0]);
+  const initialSource = displayName || userEmail;
+  const userInitial = initialSource
+    ? initialSource.charAt(0).toUpperCase()
+    : "C";
 
   return (
-    <AssistantProvider userEmail={userEmail}>
-      <div className="flex min-h-screen bg-background">
-        {/* Desktop Mini Icon Siderail + Hover-Expandable Overlay */}
-        <div className="hidden w-[72px] shrink-0 md:block">
-          <aside
-            aria-label="Sidebar navigation"
-            data-expanded={isSidebarExpanded}
-            onMouseEnter={handleSidebarMouseEnter}
-            onMouseLeave={handleSidebarMouseLeave}
-            onFocusCapture={handleSidebarFocusCapture}
-            onBlurCapture={handleSidebarBlurCapture}
-            className={cn(
-              "fixed inset-y-0 left-0 z-40 flex flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width,box-shadow] duration-200 ease-out",
-              isSidebarExpanded ? "w-64 shadow-xl" : "w-[72px]"
-            )}
-          >
-            <BrandHeader collapsed={!isSidebarExpanded} />
-            <div className="flex-1 overflow-y-auto overflow-x-hidden">
-              <SidebarNav collapsed={!isSidebarExpanded} />
-            </div>
-            <AccountFooter
-              collapsed={!isSidebarExpanded}
-              userEmail={userEmail}
-              onSignOut={handleSignOut}
-              signingOut={signingOut}
-            />
-          </aside>
-        </div>
-
-        {/* Main Content Area */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          {/* Top Bar */}
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border/70 bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 md:px-7">
-            <div className="flex items-center gap-3 min-w-0">
-              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-                <SheetTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="md:hidden rounded-xl"
-                      aria-label="Open navigation menu"
-                    />
-                  }
-                >
-                  <Menu className="size-5" />
-                </SheetTrigger>
-                <SheetContent side="left" className="flex w-64 flex-col p-0">
-                  <SheetHeader className="p-0 text-left">
-                    <SheetTitle className="sr-only">
-                      CAMPUS OS Navigation
-                    </SheetTitle>
-                    <BrandHeader />
-                  </SheetHeader>
-                  <div className="flex-1 overflow-y-auto">
-                    <SidebarNav onNavigate={() => setMobileOpen(false)} />
-                  </div>
-                  <AccountFooter
-                    userEmail={userEmail}
-                    onSignOut={handleSignOut}
-                    signingOut={signingOut}
-                  />
-                </SheetContent>
-              </Sheet>
-
-              <div className="min-w-0">
-                <h1 className="truncate text-lg font-bold tracking-tight md:text-xl">
-                  {currentPage.label}
-                </h1>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <GlobalSearch />
-
-              <Link
-                href="/tasks"
-                aria-label="Check upcoming tasks"
-                className="flex size-9 items-center justify-center rounded-full border border-border/80 bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <Bell className="size-4" />
-              </Link>
-
-              <div
-                title={userEmail ?? "Signed in"}
-                className="flex size-9 items-center justify-center rounded-full bg-pastel-pink text-xs font-bold text-pastel-pink-fg ring-2 ring-background shadow-2xs"
-              >
-                {userInitial}
-              </div>
-            </div>
-          </header>
-
-          <main className="flex-1 p-4 pb-20 md:p-7 md:pb-24">
-            <div className="mx-auto w-full max-w-7xl">{children}</div>
-          </main>
-        </div>
-
-        <FloatingAssistant />
+    <div className="flex min-h-screen bg-background">
+      {/* Desktop Mini Icon Siderail + Hover-Expandable Overlay */}
+      <div className="hidden w-[72px] shrink-0 md:block">
+        <aside
+          aria-label="Sidebar navigation"
+          data-expanded={isSidebarExpanded}
+          onMouseEnter={handleSidebarMouseEnter}
+          onMouseLeave={handleSidebarMouseLeave}
+          onFocusCapture={handleSidebarFocusCapture}
+          onBlurCapture={handleSidebarBlurCapture}
+          className={cn(
+            "fixed inset-y-0 left-0 z-40 flex flex-col overflow-hidden border-r border-sidebar-border bg-sidebar transition-[width,box-shadow] duration-200 ease-out",
+            isSidebarExpanded ? "w-64 shadow-xl" : "w-[72px]"
+          )}
+        >
+          <BrandHeader collapsed={!isSidebarExpanded} />
+          <div className="flex-1 overflow-y-auto overflow-x-hidden">
+            <SidebarNav collapsed={!isSidebarExpanded} />
+          </div>
+          <AccountFooter
+            collapsed={!isSidebarExpanded}
+            userEmail={userEmail}
+            displayName={displayName}
+            onSignOut={handleSignOut}
+            signingOut={signingOut}
+          />
+        </aside>
       </div>
-    </AssistantProvider>
+
+      {/* Main Content Area */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border/70 bg-background/90 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 md:px-7">
+          <div className="flex items-center gap-3 min-w-0">
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="md:hidden rounded-xl"
+                    aria-label="Open navigation menu"
+                  />
+                }
+              >
+                <Menu className="size-5" />
+              </SheetTrigger>
+              <SheetContent side="left" className="flex w-64 flex-col p-0">
+                <SheetHeader className="p-0 text-left">
+                  <SheetTitle className="sr-only">
+                    CAMPUS OS Navigation
+                  </SheetTitle>
+                  <BrandHeader />
+                </SheetHeader>
+                <div className="flex-1 overflow-y-auto">
+                  <SidebarNav onNavigate={() => setMobileOpen(false)} />
+                </div>
+                <AccountFooter
+                  userEmail={userEmail}
+                  displayName={displayName}
+                  onSignOut={handleSignOut}
+                  signingOut={signingOut}
+                />
+              </SheetContent>
+            </Sheet>
+
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-bold tracking-tight md:text-xl">
+                {currentPage.label}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <GlobalSearch />
+
+            <Link
+              href="/settings"
+              aria-label="Open settings"
+              title={
+                displayName
+                  ? `${displayName} (${userEmail ?? "Settings"})`
+                  : (userEmail ?? "Settings")
+              }
+              className="flex size-9 items-center justify-center rounded-full bg-pastel-pink text-xs font-bold text-pastel-pink-fg ring-2 ring-background shadow-2xs transition-transform hover:scale-105"
+            >
+              {userInitial}
+            </Link>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 pb-20 md:p-7 md:pb-24">
+          <div className="mx-auto w-full max-w-7xl">{children}</div>
+        </main>
+      </div>
+
+      <FloatingAssistant />
+    </div>
   );
 }

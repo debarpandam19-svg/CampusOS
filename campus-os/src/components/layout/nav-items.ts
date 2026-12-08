@@ -3,6 +3,7 @@ import {
   CheckSquare,
   BookOpen,
   FolderKanban,
+  Settings,
   type LucideIcon,
 } from "lucide-react";
 
@@ -37,5 +38,11 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/projects",
     icon: FolderKanban,
     description: "Academic and personal project milestones",
+  },
+  {
+    label: "Settings",
+    href: "/settings",
+    icon: Settings,
+    description: "Workspace, Campus Mentor, and account preferences",
   },
 ];

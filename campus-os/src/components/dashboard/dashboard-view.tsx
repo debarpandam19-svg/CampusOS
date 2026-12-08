@@ -29,11 +29,18 @@ import {
   isDeadlineOverdue,
 } from "@/lib/utils";
 import type { DashboardOverview } from "@/services/dashboard.service";
-import type { ProjectStatus, Task, TaskPriority } from "@/types/database";
+import type {
+  ProjectStatus,
+  Task,
+  TaskPriority,
+  WeekStartsOn,
+} from "@/types/database";
 
 interface DashboardViewProps {
   overview: DashboardOverview;
   error?: string | null;
+  displayName?: string | null;
+  weekStartsOn?: WeekStartsOn;
 }
 
 const PRIORITY_PILL: Record<TaskPriority, string> = {
@@ -55,10 +62,14 @@ const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   on_hold: "On Hold",
 };
 
-const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MONDAY_WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const SUNDAY_WEEK_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const SCHEDULE_SLOTS = ["Focus", "Deadlines", "Review"];
 
-function buildCurrentWeekDays(generatedAt: string): {
+function buildCurrentWeekDays(
+  generatedAt: string,
+  weekStartsOn: WeekStartsOn = "monday"
+): {
   label: string;
   iso: string;
   dayNum: number;
@@ -69,19 +80,27 @@ function buildCurrentWeekDays(generatedAt: string): {
   const [y, m, d] = baseDateStr.split("-").map(Number);
   const anchor = new Date(Date.UTC(y, m - 1, d));
   const dayOfWeek = anchor.getUTCDay();
-  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  const monday = new Date(anchor);
-  monday.setUTCDate(anchor.getUTCDate() + diffToMonday);
+  const diffToStart =
+    weekStartsOn === "sunday"
+      ? -dayOfWeek
+      : dayOfWeek === 0
+        ? -6
+        : 1 - dayOfWeek;
+  const weekStart = new Date(anchor);
+  weekStart.setUTCDate(anchor.getUTCDate() + diffToStart);
 
-  return WEEK_DAYS.map((label, index) => {
-    const dt = new Date(monday);
-    dt.setUTCDate(monday.getUTCDate() + index);
+  const labels = weekStartsOn === "sunday" ? SUNDAY_WEEK_DAYS : MONDAY_WEEK_DAYS;
+
+  return labels.map((label, index) => {
+    const dt = new Date(weekStart);
+    dt.setUTCDate(weekStart.getUTCDate() + index);
     const iso = dt.toISOString().slice(0, 10);
+    const utcDay = dt.getUTCDay();
     return {
       label,
       iso,
       dayNum: dt.getUTCDate(),
-      isWeekend: index >= 5,
+      isWeekend: utcDay === 0 || utcDay === 6,
       isToday: iso === baseDateStr,
     };
   });
@@ -201,7 +220,12 @@ function TaskBreakdownDonut({
   );
 }
 
-export function DashboardView({ overview, error = null }: DashboardViewProps) {
+export function DashboardView({
+  overview,
+  error = null,
+  displayName = null,
+  weekStartsOn = "monday",
+}: DashboardViewProps) {
   const openCount = overview.tasks.pending + overview.tasks.inProgress;
   const generatedAtDate = new Date(overview.generatedAt);
   const todayIso = getLocalDateIso(generatedAtDate);
@@ -210,7 +234,7 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
     { month: "long", year: "numeric", timeZone: "UTC" }
   );
 
-  const weekDays = buildCurrentWeekDays(todayIso);
+  const weekDays = buildCurrentWeekDays(todayIso, weekStartsOn);
   const tasksByDate = new Map<string, Task[]>();
   for (const task of overview.tasks.upcoming) {
     const dateKey = getDeadlineLocalDateKey(task.due_date);
@@ -234,7 +258,11 @@ export function DashboardView({ overview, error = null }: DashboardViewProps) {
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold tracking-tight">Your Progress</h2>
+          <h2 className="text-xl font-bold tracking-tight">
+            {displayName?.trim()
+              ? `Welcome back, ${displayName.trim()}`
+              : "Your Progress"}
+          </h2>
           <p className="text-xs text-muted-foreground">
             {openCount} open task{openCount === 1 ? "" : "s"} &middot;{" "}
             {overview.learning.overallProgressPercent}% learning completed

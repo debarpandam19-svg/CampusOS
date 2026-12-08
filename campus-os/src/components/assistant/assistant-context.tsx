@@ -20,6 +20,7 @@ import type {
   AiContextSource,
 } from "@/services/ai.service";
 import type { AssistantContextOption } from "@/services/assistant-context.service";
+import { useOptionalPreferences } from "@/components/settings/preferences-context";
 
 export const NONE_OPTION = "__none__";
 export const ALL_AI_MODES: AiMode[] = [
@@ -90,6 +91,7 @@ interface AssistantContextValue {
     updater: (prev: AiAttachmentInput[]) => AiAttachmentInput[]
   ) => void;
   clearModeThread: (mode: AiMode) => void;
+  clearAllThreads: () => void;
   refreshWorkspaceContext: () => Promise<void>;
   hydrateExternalContext: (
     options: AssistantContextOption[],
@@ -111,14 +113,17 @@ interface AssistantContextValue {
   saveBreakdownSteps: (mode: AiMode, messageId: string) => Promise<void>;
 }
 
-function createEmptyThread(mode: AiMode): ModeThreadState {
+function createEmptyThread(
+  mode: AiMode,
+  defaultIncludeOverview = false
+): ModeThreadState {
   return {
     messages: [],
     draftPrompt: "",
     selectedTaskIds: [],
     selectedSubjectIds: [],
     selectedProjectIds: [],
-    includeOverview: mode === "study_plan",
+    includeOverview: mode === "study_plan" || defaultIncludeOverview,
     attachments: [],
     loading: false,
     error: null,
@@ -126,12 +131,14 @@ function createEmptyThread(mode: AiMode): ModeThreadState {
   };
 }
 
-function createInitialThreads(): Record<AiMode, ModeThreadState> {
+function createInitialThreads(
+  defaultIncludeOverview = false
+): Record<AiMode, ModeThreadState> {
   return {
-    explain: createEmptyThread("explain"),
-    summarize: createEmptyThread("summarize"),
-    breakdown: createEmptyThread("breakdown"),
-    study_plan: createEmptyThread("study_plan"),
+    explain: createEmptyThread("explain", defaultIncludeOverview),
+    summarize: createEmptyThread("summarize", defaultIncludeOverview),
+    breakdown: createEmptyThread("breakdown", defaultIncludeOverview),
+    study_plan: createEmptyThread("study_plan", defaultIncludeOverview),
   };
 }
 
@@ -173,10 +180,15 @@ export function AssistantProvider({
   userEmail: string | null;
   children: React.ReactNode;
 }) {
+  const preferencesCtx = useOptionalPreferences();
+  const preferredMode = preferencesCtx?.preferences.default_ai_mode ?? "explain";
+  const preferredOverview =
+    preferencesCtx?.preferences.ai_include_overview ?? false;
+
   const [isOpen, setIsOpen] = useState(false);
-  const [activeMode, setActiveModeState] = useState<AiMode>("explain");
-  const [threads, setThreads] = useState<Record<AiMode, ModeThreadState>>(
-    createInitialThreads
+  const [activeMode, setActiveModeState] = useState<AiMode>(preferredMode);
+  const [threads, setThreads] = useState<Record<AiMode, ModeThreadState>>(() =>
+    createInitialThreads(preferredOverview)
   );
   const [unreadModes, setUnreadModes] =
     useState<Record<AiMode, boolean>>(createEmptyUnread);
@@ -191,6 +203,12 @@ export function AssistantProvider({
   const isOpenRef = useRef(isOpen);
   const activeModeRef = useRef(activeMode);
   const loadedStorageKeyRef = useRef<string | null>(null);
+  const hasSessionHistoryRef = useRef(false);
+  const preferredOverviewRef = useRef(preferredOverview);
+
+  useEffect(() => {
+    preferredOverviewRef.current = preferredOverview;
+  }, [preferredOverview]);
 
   useEffect(() => {
     threadsRef.current = threads;
@@ -219,6 +237,7 @@ export function AssistantProvider({
         const raw = window.sessionStorage.getItem(storageKey);
         if (!raw) return;
         const parsed = JSON.parse(raw) as Partial<PersistedThreadsPayload>;
+        hasSessionHistoryRef.current = true;
         if (parsed.activeMode && ALL_AI_MODES.includes(parsed.activeMode)) {
           setActiveModeState(parsed.activeMode);
         }
@@ -264,6 +283,26 @@ export function AssistantProvider({
       cancelled = true;
     };
   }, [storageKey]);
+
+  // Sync default AI mode & overview preference for untouched sessions
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      const anyActiveContent = ALL_AI_MODES.some(
+        (m) =>
+          threadsRef.current[m].messages.length > 0 ||
+          threadsRef.current[m].draftPrompt.trim().length > 0
+      );
+      if (!anyActiveContent && !hasSessionHistoryRef.current) {
+        setActiveModeState(preferredMode);
+        setThreads(createInitialThreads(preferredOverview));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [preferredMode, preferredOverview]);
 
   // Persist 4-mode threads to sessionStorage
   useEffect(() => {
@@ -623,10 +662,23 @@ export function AssistantProvider({
   const clearModeThread = useCallback((mode: AiMode) => {
     setThreads((prev) => ({
       ...prev,
-      [mode]: createEmptyThread(mode),
+      [mode]: createEmptyThread(mode, preferredOverviewRef.current),
     }));
     setUnreadModes((prev) => ({ ...prev, [mode]: false }));
   }, []);
+
+  const clearAllThreads = useCallback(() => {
+    hasSessionHistoryRef.current = false;
+    setThreads(createInitialThreads(preferredOverviewRef.current));
+    setUnreadModes(createEmptyUnread());
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.removeItem(storageKey);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [storageKey]);
 
   const sendMessage = useCallback(
     async (mode: AiMode, promptOverride?: string) => {
@@ -914,6 +966,7 @@ export function AssistantProvider({
       toggleOverview,
       setAttachments,
       clearModeThread,
+      clearAllThreads,
       refreshWorkspaceContext,
       hydrateExternalContext,
       sendMessage,
@@ -943,6 +996,7 @@ export function AssistantProvider({
       toggleOverview,
       setAttachments,
       clearModeThread,
+      clearAllThreads,
       refreshWorkspaceContext,
       hydrateExternalContext,
       sendMessage,

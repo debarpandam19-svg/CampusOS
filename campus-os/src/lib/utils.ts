@@ -109,11 +109,14 @@ export function isDeadlineOverdue(
  */
 export function formatDeadlineDisplay(
   value: string | null | undefined,
-  options: { includeYear?: boolean } = {}
+  options: {
+    includeYear?: boolean;
+    timeFormat?: "system" | "12h" | "24h";
+  } = {}
 ): string {
   if (!value) return "";
   const trimmed = value.trim();
-  const { includeYear = true } = options;
+  const { includeYear = true, timeFormat = "system" } = options;
 
   if (isDateOnlyValue(trimmed)) {
     const [year, month, day] = trimmed.split("-").map(Number);
@@ -137,5 +140,10 @@ export function formatDeadlineDisplay(
     ...(includeYear ? { year: "numeric" } : {}),
     hour: "numeric",
     minute: "2-digit",
+    ...(timeFormat === "12h"
+      ? { hour12: true }
+      : timeFormat === "24h"
+        ? { hour12: false }
+        : {}),
   });
 }
