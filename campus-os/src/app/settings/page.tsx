@@ -5,8 +5,10 @@ import { connection } from "next/server";
 import { Card, CardContent } from "@/components/ui/card";
 import { SettingsView } from "@/components/settings/settings-view";
 import { getOptionalAuthenticatedUser } from "@/lib/supabase/server";
+import { sanitizeUpstreamErrorMessage } from "@/lib/utils";
 import {
   buildAccountSummary,
+  buildDefaultUserPreferences,
   getUserPreferences,
 } from "@/services/preferences.service";
 
@@ -17,13 +19,28 @@ async function SettingsLoader() {
     redirect("/login");
   }
 
-  const prefResult = await getUserPreferences(auth.supabase, auth.user);
+  let initialPreferences = buildDefaultUserPreferences(auth.user);
+  let initialSchemaReady = true;
+  let initialError: string | null = null;
+
+  try {
+    const prefResult = await getUserPreferences(auth.supabase, auth.user);
+    initialPreferences = prefResult.preferences;
+    initialSchemaReady = prefResult.schemaReady;
+  } catch (err) {
+    initialError = sanitizeUpstreamErrorMessage(
+      err instanceof Error ? err.message : null,
+      "Failed to load preferences."
+    ).message;
+  }
+
   const account = buildAccountSummary(auth.user);
 
   return (
     <SettingsView
-      initialPreferences={prefResult.preferences}
-      initialSchemaReady={prefResult.schemaReady}
+      initialPreferences={initialPreferences}
+      initialSchemaReady={initialSchemaReady}
+      initialError={initialError}
       account={account}
     />
   );

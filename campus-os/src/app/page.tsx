@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Card, CardContent } from "@/components/ui/card";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
 import { getOptionalAuthenticatedUser } from "@/lib/supabase/server";
+import { sanitizeUpstreamErrorMessage } from "@/lib/utils";
 import {
   getDashboardOverview,
   type DashboardOverview,
@@ -62,10 +63,10 @@ async function DashboardLoader() {
     displayName = prefResult.preferences.display_name;
     weekStartsOn = prefResult.preferences.week_starts_on;
   } catch (err) {
-    error =
-      err instanceof Error
-        ? err.message
-        : "Failed to load dashboard overview.";
+    error = sanitizeUpstreamErrorMessage(
+      err instanceof Error ? err.message : null,
+      "Failed to load dashboard overview."
+    ).message;
   }
 
   return (

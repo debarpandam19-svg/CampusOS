@@ -147,3 +147,30 @@ export function formatDeadlineDisplay(
         : {}),
   });
 }
+
+const UPSTREAM_HTML_PATTERN =
+  /<!doctype\s+html|<html[\s>]|cloudflare|hibernation-pool|526:\s*invalid ssl certificate/i;
+
+/**
+ * Replaces raw HTML / Cloudflare gateway error pages (such as Supabase
+ * hibernation 526 responses) with a concise, user-safe message.
+ */
+export function sanitizeUpstreamErrorMessage(
+  rawMessage: string | null | undefined,
+  fallback = "Unexpected server error."
+): { message: string; isUpstreamGatewayError: boolean } {
+  const trimmed = rawMessage?.trim() ?? "";
+  if (!trimmed) {
+    return { message: fallback, isUpstreamGatewayError: false };
+  }
+
+  if (UPSTREAM_HTML_PATTERN.test(trimmed)) {
+    return {
+      message:
+        "Database is temporarily waking up or unreachable. Please wait a few seconds and retry.",
+      isUpstreamGatewayError: true,
+    };
+  }
+
+  return { message: trimmed, isUpstreamGatewayError: false };
+}

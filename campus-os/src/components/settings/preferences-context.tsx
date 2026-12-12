@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 
+import { sanitizeUpstreamErrorMessage } from "@/lib/utils";
 import type { UpdatePreferencesInput } from "@/lib/validators/preferences";
 import type { UserPreferences } from "@/types/database";
 
@@ -79,7 +80,11 @@ export function PreferencesProvider({
       if (!response.ok) {
         if (response.status === 401) return;
         const data = await response.json().catch(() => null);
-        setError(data?.error ?? "Failed to load preferences.");
+        const { message } = sanitizeUpstreamErrorMessage(
+          data?.error,
+          "Failed to load preferences."
+        );
+        setError(message);
         return;
       }
       const data = (await response.json()) as {
@@ -142,12 +147,15 @@ export function PreferencesProvider({
           } | null;
 
           if (!response.ok) {
-            if (response.status === 503) {
+            if (response.status === 503 && data?.error?.includes("004_user_preferences")) {
               setSchemaReady(false);
             }
-            const msg = data?.error ?? "Failed to save preferences.";
-            setError(msg);
-            return { ok: false, error: msg };
+            const { message } = sanitizeUpstreamErrorMessage(
+              data?.error,
+              "Failed to save preferences."
+            );
+            setError(message);
+            return { ok: false, error: message };
           }
 
           // Only reconcile server snapshot once all queued writes finish

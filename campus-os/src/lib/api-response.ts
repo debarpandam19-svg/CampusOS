@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { ZodError } from "zod";
 import { UnauthorizedError } from "@/lib/supabase/server";
+import { sanitizeUpstreamErrorMessage } from "@/lib/utils";
 
 /**
  * Safely parses a JSON request body, returning a 400 response if malformed.
@@ -58,6 +59,13 @@ export function serverErrorResponse(
     return NextResponse.json({ error: err.message }, { status: 401 });
   }
   console.error(fallbackMessage, err);
-  const message = err instanceof Error ? err.message : fallbackMessage;
-  return NextResponse.json({ error: message }, { status: 500 });
+  const raw = err instanceof Error ? err.message : fallbackMessage;
+  const { message, isUpstreamGatewayError } = sanitizeUpstreamErrorMessage(
+    raw,
+    fallbackMessage
+  );
+  return NextResponse.json(
+    { error: message },
+    { status: isUpstreamGatewayError ? 503 : 500 }
+  );
 }

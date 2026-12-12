@@ -26,12 +26,14 @@ const SETTINGS_NAV: {
 interface SettingsViewProps {
   initialPreferences: UserPreferences;
   initialSchemaReady: boolean;
+  initialError?: string | null;
   account: AccountSummary;
 }
 
 export function SettingsView({
   initialPreferences,
   initialSchemaReady,
+  initialError = null,
   account,
 }: SettingsViewProps) {
   const { hydratePreferences, preferences, schemaReady, error } =
@@ -130,12 +132,12 @@ export function SettingsView({
             </div>
           )}
 
-          {error && schemaReady && (
+          {(error ?? initialError) && schemaReady && (
             <div
               role="alert"
               className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
-              {error}
+              {error ?? initialError}
             </div>
           )}
 
